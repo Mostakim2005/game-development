@@ -17,6 +17,7 @@ Main (Node3D)                      scripts/main.gd      environment, wiring, rou
 ├── DirectionalLight3D                                  sun + shadows
 ├── Arena (Node3D)                 scripts/arena.gd     builds boxes in _ready
 ├── HUD (CanvasLayer)              scripts/hud.gd       timer, health bars, messages
+├── Sound (Node)                   scripts/sound.gd     8-voice pool over 5 preloaded cues
 ├── Player (CharacterBody3D)       scripts/player.gd    movement, look, hitscan
 │   └── Head/Camera → Gun
 └── Enemy (CharacterBody3D)        scripts/enemy.gd     perception, steering, shooting
@@ -30,6 +31,9 @@ Main (Node3D)                      scripts/main.gd      environment, wiring, rou
 - `player.died` / `enemy.died` → `main._on_player_died` / `main._on_enemy_died` → stop clock, show result.
 - Damage is delivered by duck typing: anything with a `take_damage(amount, position)` method can be
   shot. No damage-manager node, no signal bus.
+- Audio is signal-driven and never called from gameplay code: `player.fired`, `player.tagged`,
+  `player.hurt`, `player.stepped`, `enemy.fired`, `enemy.died` are all wired in `main.gd` to
+  `sound.gd :: play`. Silence is a data problem, not a logic problem.
 
 ## Collision layers
 

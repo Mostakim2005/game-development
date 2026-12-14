@@ -6,6 +6,9 @@ extends CharacterBody3D
 signal health_changed(current: int, maximum: int)
 signal died
 signal fired(origin: Vector3, direction: Vector3)
+signal tagged
+signal hurt
+signal stepped
 
 @export var walk_speed := 6.2
 @export var sprint_speed := 9.4
@@ -29,6 +32,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 var _fire_cooldown := 0.0
 var _tracer_material: StandardMaterial3D
 var _skip_motion := true
+var _step_accum := 0.0
 
 
 func _ready() -> void:
@@ -94,6 +98,13 @@ func _apply_movement(delta: float) -> void:
 	velocity.z = lerpf(velocity.z, target.z, weight)
 	move_and_slide()
 
+	var travelled := Vector2(get_real_velocity().x, get_real_velocity().z).length() * delta
+	if is_on_floor() and travelled > 0.001:
+		_step_accum += travelled
+		if _step_accum >= 2.1:
+			_step_accum = 0.0
+			stepped.emit()
+
 
 func _shoot() -> void:
 	if _fire_cooldown > 0.0:
@@ -118,6 +129,7 @@ func _shoot() -> void:
 		var collider: Object = hit.collider
 		if collider != null and collider.has_method("take_damage"):
 			collider.take_damage(shot_damage, impact)
+			tagged.emit()
 
 	fired.emit(origin, direction)
 	_spawn_tracer(origin, impact)
@@ -150,6 +162,7 @@ func take_damage(amount: int, _at: Vector3 = Vector3.ZERO) -> void:
 		return
 	health = maxi(0, health - amount)
 	health_changed.emit(health, max_health)
+	hurt.emit()
 	if health == 0:
 		alive = false
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

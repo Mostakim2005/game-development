@@ -7,6 +7,7 @@ extends CharacterBody3D
 
 signal died
 signal health_changed(current: int, maximum: int)
+signal fired
 
 @export var max_health := 60
 @export var move_speed := 4.6
@@ -185,6 +186,7 @@ func _try_fire() -> void:
 	var collider: Object = hit.collider
 	if collider != null and collider.has_method("take_damage"):
 		collider.take_damage(shot_damage, hit.position)
+	fired.emit()
 
 
 func take_damage(amount: int, _at: Vector3 = Vector3.ZERO) -> void:

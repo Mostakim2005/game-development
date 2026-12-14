@@ -33,6 +33,18 @@ Keeps the two actors independent and makes destructible props trivial. **Risk:**
 name fails silently. If damage sources grow past three, introduce a `Damageable` interface or a
 `Hurtbox` area.
 
+## D-005 — Audio is original, generated in-repo
+
+The reference game ships two `.mp3` files as its entire sound design. Copying those into this repo
+would put third-party recordings in git history and in anything built from it, so it was declined.
+
+Instead `tools/gen_audio.py` synthesises five cues with the Python standard library — noise bursts,
+pitch-swept sines, one-pole filters. Roughly 130 lines, no samples, no licensing question. The cost
+is that they sound like good placeholders rather than a sound designer's work.
+
+**Upgrade path:** keep the filenames, replace the files with licensed or CC0 recordings, re-import.
+Nothing in `scripts/` knows where audio came from.
+
 ## T-001 — Mouse capture warp kicks the camera
 
 On the first frame after `Input.mouse_mode = MOUSE_MODE_CAPTURED`, the OS delivers one huge
@@ -67,3 +79,11 @@ the whole project and is the cheapest way to catch a malformed scene.
 `godot --path . --script res://tests/render_probe.gd` renders a real frame to
 `.ci-logs/render_probe.png` and needs a GPU/window. Use the first in CI, the second when judging a
 visual change. `.ci-logs/` is gitignored.
+
+## T-006 — Audio playbacks leak at headless exit
+
+Starting `AudioStreamPlayer` playback under the headless/dummy driver leaves `AudioStreamWAV` and
+`AudioStreamPlaybackWAV` objects alive at shutdown (8 ObjectDB leaks, 4 resources "still in use").
+`stop_all()` does not help. `sound.gd` therefore skips playback entirely when
+`DisplayServer.get_name() == "headless"`. If audio ever stops working in a windowed build, check that
+flag first — it is the only reason `play()` returns early.

@@ -35,6 +35,20 @@ ecosystem registry. No other dependency, no .NET SDK.
 
 The clock starts on your first movement, not on load.
 
+### Audio
+
+Every sound in `audio/` is **synthesised from scratch** by `tools/gen_audio.py` (Python stdlib, no
+samples): `tag_shot`, `tag_hit`, `enemy_down`, `footstep`, `player_hurt`. Nothing is copied from
+another game, so the repo is safe to publish and to ship.
+
+```powershell
+python tools/gen_audio.py     # regenerate all cues, then: godot --headless --path . --import
+```
+
+To upgrade the sound, drop a licensed or CC0 recording over the same filename. The cue names are the
+contract; no gameplay code needs to change. Footsteps and shots are pitch-randomised per play and
+mixed quietly by `scripts/sound.gd`.
+
 ## Verify
 
 ```powershell
@@ -54,7 +68,9 @@ shot connects, and the enemy dies at zero health.
 ```
 project.godot          hand-maintained, reviewable text; input map lives in code
 scenes/                main.tscn, player.tscn, enemy.tscn (hand-written, no editor round-trip)
-scripts/               input_setup, arena, player, enemy, hud, main
+scripts/               input_setup, arena, player, enemy, hud, sound, main
+audio/                 original synthesised wav cues
+tools/                 gen_audio.py (regenerates audio/)
 tests/                 smoke_test.gd, render_probe.gd
 docs/                  reference teardown, engine decision, architecture, decisions and traps
 ```

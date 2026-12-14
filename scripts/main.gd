@@ -8,6 +8,7 @@ const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 const ARENA_SCRIPT := preload("res://scripts/arena.gd")
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
+const SOUND_SCRIPT := preload("res://scripts/sound.gd")
 
 const PLAYER_SPAWN := Vector3(2.0, 0.1, 14.0)
 const ENEMY_SPAWN := Vector3(-12.0, 0.1, -8.0)
@@ -16,6 +17,7 @@ const HINT_IDLE := "WASD move  ·  Space jump  ·  Shift sprint  ·  LMB tag  ·
 var player
 var enemy
 var hud
+var sfx
 
 var _elapsed := 0.0
 var _started := false
@@ -29,6 +31,9 @@ func _ready() -> void:
 	hud = HUD_SCRIPT.new()
 	add_child(hud)
 
+	sfx = SOUND_SCRIPT.new()
+	add_child(sfx)
+
 	player = PLAYER_SCENE.instantiate()
 	player.position = PLAYER_SPAWN
 	add_child(player)
@@ -41,9 +46,13 @@ func _ready() -> void:
 	player.health_changed.connect(hud.set_player_health)
 	player.died.connect(_on_player_died)
 	player.fired.connect(_on_player_fired)
+	player.tagged.connect(func() -> void: sfx.play("hit", -6.0, randf_range(0.97, 1.03)))
+	player.hurt.connect(func() -> void: sfx.play("hurt", -4.0))
+	player.stepped.connect(func() -> void: sfx.play("step", -16.0, randf_range(0.9, 1.1)))
 
 	enemy.health_changed.connect(hud.set_enemy_health)
 	enemy.died.connect(_on_enemy_died)
+	enemy.fired.connect(func() -> void: sfx.play("shot", -10.0, 0.8))
 
 	hud.set_player_health(player.health, player.max_health)
 	hud.set_enemy_health(enemy.health, enemy.max_health)
@@ -70,6 +79,7 @@ func _tick_clock(delta: float) -> void:
 
 
 func _on_player_fired(origin: Vector3, _direction: Vector3) -> void:
+	sfx.play("shot", -3.0, randf_range(0.96, 1.04))
 	if _running and is_instance_valid(enemy):
 		enemy.ai_hears(origin)
 
@@ -80,6 +90,7 @@ func _on_enemy_died() -> void:
 	_running = false
 	hud.show_message("TAGGED IN %0.2f s" % _elapsed)
 	hud.set_hint("Press R to run it again")
+	sfx.play("down", -3.0)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	await get_tree().create_timer(1.1).timeout
 	if is_instance_valid(enemy):
@@ -93,6 +104,7 @@ func _on_player_died() -> void:
 	hud.set_player_health(0, player.max_health)
 	hud.show_message("YOU WERE TAGGED")
 	hud.set_hint("Press R to try again")
+	sfx.play("hurt", -1.0, 0.72)
 
 
 func _build_environment() -> void:

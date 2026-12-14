@@ -9,6 +9,8 @@ var _main: Node
 var _frames := 0
 var _enemy_start := Vector3.ZERO
 var _enemy_health_before_shot := 0
+var _hurt_events := 0
+var _tag_events := 0
 var _failures: Array[String] = []
 
 
@@ -27,8 +29,14 @@ func _process(_delta: float) -> bool:
 	_frames += 1
 
 	if _frames == 3:
+		_main.player.hurt.connect(func() -> void: _hurt_events += 1)
+		_main.player.tagged.connect(func() -> void: _tag_events += 1)
 		_check("player exists", _main.player != null)
 		_check("enemy exists", _main.enemy != null)
+		_check(
+			"all sound cues loaded",
+			_main.sfx != null and _main.sfx.cue_count() == 5
+		)
 		if _main.enemy != null:
 			_enemy_start = _main.enemy.global_position
 
@@ -63,6 +71,8 @@ func _process(_delta: float) -> bool:
 			"hitscan tag damages the enemy (%d -> %d)" % [_enemy_health_before_shot, _main.enemy.health],
 			_main.enemy.health < _enemy_health_before_shot
 		)
+		_check("damage emitted the hurt cue", _hurt_events > 0)
+		_check("hit emitted the tag cue", _tag_events > 0)
 		_main.enemy.take_damage(_main.enemy.max_health)
 		_check("enemy dies at zero health", not _main.enemy.alive)
 
@@ -84,6 +94,10 @@ func _fail(label: String) -> void:
 
 
 func _report() -> void:
+	if _main != null:
+		if _main.sfx != null:
+			_main.sfx.stop_all()
+		_main.free()
 	if _failures.is_empty():
 		print("SMOKE TEST: PASS")
 		quit(0)
