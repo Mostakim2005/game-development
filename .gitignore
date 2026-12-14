@@ -1,0 +1,27 @@
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Godot
+.godot/
+*.translation
+
+# Node / web engine
+node_modules/
+dist/
+.vite/
+*.log
+
+# Local scratch
+TEMP_*.md
+HANDOVER.md
+.ci-logs/
+.ci-report/
+.env
+.env.*
