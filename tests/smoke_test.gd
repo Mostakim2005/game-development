@@ -35,7 +35,7 @@ func _process(_delta: float) -> bool:
 		_check("enemy exists", _main.enemy != null)
 		_check(
 			"all sound cues loaded",
-			_main.sfx != null and _main.sfx.cue_count() == 5
+			_main.sfx != null and _main.sfx.cue_count() == 6
 		)
 		if _main.enemy != null:
 			_enemy_start = _main.enemy.global_position

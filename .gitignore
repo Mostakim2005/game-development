@@ -18,6 +18,10 @@ dist/
 .vite/
 *.log
 
+# Local-only audio overrides (see audio/local/README.md)
+audio/local/*
+!audio/local/README.md
+
 # Local scratch
 TEMP_*.md
 HANDOVER.md

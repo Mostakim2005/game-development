@@ -36,14 +36,18 @@ name fails silently. If damage sources grow past three, introduce a `Damageable`
 ## D-005 — Audio is original, generated in-repo
 
 The reference game ships two `.mp3` files as its entire sound design. Copying those into this repo
-would put third-party recordings in git history and in anything built from it, so it was declined.
+would put third-party recordings in git history and in anything built from it, so it was declined:
+"publicly available" is not a redistribution licence, and a clipped excerpt is a derivative of the
+original recording.
 
-Instead `tools/gen_audio.py` synthesises five cues with the Python standard library — noise bursts,
-pitch-swept sines, one-pole filters. Roughly 130 lines, no samples, no licensing question. The cost
-is that they sound like good placeholders rather than a sound designer's work.
+Instead `tools/gen_audio.py` synthesises six cues with the Python standard library. The two enemy
+vocalisations use formant synthesis (glottal pulse train through parallel two-pole resonators for
+F1/F2/F3) rather than plain tones, which is what makes them read as a voice instead of a beep.
 
-**Upgrade path:** keep the filenames, replace the files with licensed or CC0 recordings, re-import.
-Nothing in `scripts/` knows where audio came from.
+**Override path for user-supplied audio:** `scripts/sound.gd :: _load_cue` checks
+`res://audio/local/<name>.<ogg|wav|mp3>` first, then the synthesised file. `audio/local/` is
+gitignored, so a clip whose licence is unclear can be used locally without entering the repo. If a
+file is ever committed, record its source and licence in `THIRD_PARTY_NOTICES.md`.
 
 ## T-001 — Mouse capture warp kicks the camera
 

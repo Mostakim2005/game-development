@@ -46,7 +46,7 @@ func _ready() -> void:
 	player.health_changed.connect(hud.set_player_health)
 	player.died.connect(_on_player_died)
 	player.fired.connect(_on_player_fired)
-	player.tagged.connect(func() -> void: sfx.play("hit", -6.0, randf_range(0.97, 1.03)))
+	player.tagged.connect(_on_player_tagged)
 	player.hurt.connect(func() -> void: sfx.play("hurt", -4.0))
 	player.stepped.connect(func() -> void: sfx.play("step", -16.0, randf_range(0.9, 1.1)))
 
@@ -82,6 +82,11 @@ func _on_player_fired(origin: Vector3, _direction: Vector3) -> void:
 	sfx.play("shot", -3.0, randf_range(0.96, 1.04))
 	if _running and is_instance_valid(enemy):
 		enemy.ai_hears(origin)
+
+
+func _on_player_tagged() -> void:
+	sfx.play("hit", -5.0, randf_range(0.95, 1.05))
+	sfx.play("marker", -13.0)
 
 
 func _on_enemy_died() -> void:

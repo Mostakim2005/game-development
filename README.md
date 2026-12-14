@@ -37,17 +37,29 @@ The clock starts on your first movement, not on load.
 
 ### Audio
 
-Every sound in `audio/` is **synthesised from scratch** by `tools/gen_audio.py` (Python stdlib, no
-samples): `tag_shot`, `tag_hit`, `enemy_down`, `footstep`, `player_hurt`. Nothing is copied from
-another game, so the repo is safe to publish and to ship.
+Every sound that ships in `audio/` is **synthesised from scratch** by `tools/gen_audio.py` (Python
+stdlib, no samples): `tag_shot`, `tag_hit` (enemy yelp), `hit_marker`, `enemy_down` (death groan),
+`footstep`, `player_hurt`. The two enemy vocalisations are formant synthesis — a glottal pulse train
+through three resonators — not sine beeps. Nothing is copied from another game, so the repo is safe
+to publish and to ship.
 
 ```powershell
-python tools/gen_audio.py     # regenerate all cues, then: godot --headless --path . --import
+python tools/gen_audio.py                  # regenerate all cues
+godot --headless --path . --import         # pick up the new files
+godot --headless --path . --script res://tests/audio_sources.gd   # what is actually loaded
 ```
 
-To upgrade the sound, drop a licensed or CC0 recording over the same filename. The cue names are the
-contract; no gameplay code needs to change. Footsteps and shots are pitch-randomised per play and
-mixed quietly by `scripts/sound.gd`.
+**Using your own files instead:** drop them in `audio/local/` (gitignored) using the names in
+`audio/local/README.md`, for example `audio/local/enemy-hit.mp3` and `audio/local/enemy-ow.mp3`.
+They take priority over the synthesised set, and never enter the repo. Provenance and licence stay
+your call; `THIRD_PARTY_NOTICES.md` is where to record one you do want committed.
+
+To prepare a raw clip for the mix — trim silence, mono, 44.1 kHz, peak to −1 dBFS:
+
+```powershell
+python tools/import_local_audio.py "C:\path\to\clip.mp3" hit    # cues: shot hit marker down step hurt
+godot --headless --path . --import
+```
 
 ## Verify
 
