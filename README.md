@@ -1,26 +1,77 @@
-# Game Development
+# Arena Tag
 
-Working repository for a browser-first or desktop FPS/TPS shooter project, starting from a
-technical teardown of [chudshot.com](https://chudshot.com/) as the reference point.
+Single-player FPS vertical slice in **Godot 4.8** (GDScript). Clear a walled parking lot, tag the
+runner, beat your time.
+
+Started from a technical teardown of [chudshot.com](https://chudshot.com/) — see
+`docs/REFERENCE_CHUDSHOT.md` for what that game does under the hood, and `docs/ENGINE_DECISION.md`
+for why this repo is Godot instead of Unity, Unreal, Bevy or a browser engine.
 
 ## Status
 
-- Repository: initialized locally on `main`, no remote configured.
-- Engine: **not yet chosen** — see `docs/ENGINE_DECISION.md`.
-- Code: none yet. This repo currently holds analysis only.
+Playable slice. Movement, sprint, jump, hitscan tagging, tracer, AI runner with perception delay and
+cover-aware steering, round timer, restart. Programmer art by design.
+
+## Run
+
+```powershell
+godot --path .                 # play
+godot -e --path .              # open in the editor
+```
+
+Godot 4.8 is installed at `~\\.local\\bin\\godot.exe` and on `PATH`; registered as `godot` in the
+ecosystem registry. No other dependency, no .NET SDK.
+
+### Controls
+
+| Input | Action |
+| --- | --- |
+| WASD | Move |
+| Shift | Sprint |
+| Space | Jump |
+| Left mouse | Tag (hitscan) |
+| Esc | Release mouse |
+| R | Restart |
+
+The clock starts on your first movement, not on load.
+
+## Verify
+
+```powershell
+# gameplay assertions, no GPU, ~2 s, exit code 0/1
+godot --headless --path . --script res://tests/smoke_test.gd
+
+# render one real frame to .ci-logs/render_probe.png, needs a GPU
+godot --path . --script res://tests/render_probe.gd
+```
+
+The smoke test boots the real main scene and asserts: both actors spawn, the player lands on the
+floor, the enemy pathfinds toward the player and stays grounded, damage applies both ways, a hitscan
+shot connects, and the enemy dies at zero health.
+
+## Layout
+
+```
+project.godot          hand-maintained, reviewable text; input map lives in code
+scenes/                main.tscn, player.tscn, enemy.tscn (hand-written, no editor round-trip)
+scripts/               input_setup, arena, player, enemy, hud, main
+tests/                 smoke_test.gd, render_probe.gd
+docs/                  reference teardown, engine decision, architecture, decisions and traps
+```
 
 ## Docs
 
 | Doc | Purpose |
 | --- | --- |
-| `docs/REFERENCE_CHUDSHOT.md` | What Chud Shot actually is under the hood: renderer, geometry, AI, performance tricks. |
-| `docs/ENGINE_DECISION.md` | Engine comparison for an FPS/TPS built with heavy AI-agent assistance, plus the recommendation. |
+| `docs/REFERENCE_CHUDSHOT.md` | Renderer, geometry, AI and performance tricks of the reference game. |
+| `docs/ENGINE_DECISION.md` | Engine comparison and the reasoning behind Godot. |
+| `docs/ARCHITECTURE.md` | Runtime tree, data flow, collision layers, extension points. |
+| `docs/DECISIONS_AND_TRAPS.md` | Durable decisions (D-00x) and traps that will bite again (T-00x). |
 
-## Constraints carried into every decision
+## Non-negotiables
 
-1. Small art budget — no character sculpting pipeline, no mocap, no AAA asset store dependency.
-2. Frame-time discipline matters more than visual fidelity.
-3. Everything must be editable by an AI coding agent: text-based scene/asset formats, CLI build and
-   test loop, no binary blobs that only a GUI editor can touch.
-4. Shooter fundamentals: hitscan/projectile tagging, line-of-sight AI, stable aim feel, netcode if
-   multiplayer is ever on the table.
+1. Everything stays text: no binary scenes, no editor-only assets, no generated blobs.
+2. `godot --headless --path . --script res://tests/smoke_test.gd` must pass before any commit that
+   touches gameplay.
+3. Frame-time discipline over fidelity. No real-time shadows/AO additions without a measured win.
+4. Verification claims need command output, not intentions.

@@ -1,0 +1,40 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.4
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gun"]
+albedo_color = Color(0.17, 0.18, 0.2, 1)
+metallic = 0.55
+roughness = 0.45
+
+[sub_resource type="BoxMesh" id="BoxMesh_gun"]
+material = SubResource("StandardMaterial3D_gun")
+size = Vector3(0.05, 0.065, 0.24)
+
+[node name="Player" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("1_player")
+
+[node name="Body" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="Head" type="Node3D" parent="."]
+position = Vector3(0, 1.55, 0)
+
+[node name="Camera" type="Camera3D" parent="Head"]
+current = true
+fov = 88.0
+near = 0.03
+far = 320.0
+
+[node name="Gun" type="MeshInstance3D" parent="Head/Camera"]
+position = Vector3(0.23, -0.19, -0.42)
+rotation = Vector3(-0.04, -0.1, 0)
+mesh = SubResource("BoxMesh_gun")
+cast_shadow = 0
