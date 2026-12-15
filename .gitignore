@@ -3,26 +3,39 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# Editors
+# Editors & Code Intelligence
 .vscode/
 .idea/
 *.swp
+.serena/
+.gitnexus/
 
 # Godot
 .godot/
+**/.godot/
 *.translation
 
-# Node / web engine
+# Node / Web Engines
 node_modules/
 dist/
 .vite/
 *.log
 
-# Local-only audio overrides (see audio/local/README.md)
-audio/local/*
-!audio/local/README.md
+# Build Outputs & Packaged Binaries
+*.exe
+*.pck
 
-# Local scratch
+# Local-Only Try-Outs & Unlicensed / Heavy Assets (Public-Safe Boundary)
+sandbox/*
+!sandbox/README.md
+shared/assets/local/*
+!shared/assets/local/README.md
+**/local-assets/*
+!**/local-assets/README.md
+games/*/audio/local/*
+!games/*/audio/local/README.md
+
+# Local Scratch, CI Logs & Secrets
 TEMP_*.md
 HANDOVER.md
 .ci-logs/

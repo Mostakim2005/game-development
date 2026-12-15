@@ -1,29 +1,23 @@
-# Third-party notices
+# Third-Party Notices
 
-## Current state
+This repository is a public multi-engine game development monorepo. Any third-party code, engine, library, or asset tracked in Git must be recorded below with its upstream license.
 
-This repository ships **no third-party assets**. All art is generated at runtime from Godot
-primitives (`scripts/arena.gd`, `scenes/*.tscn`) and all audio in `audio/` is synthesised by
-`tools/gen_audio.py`. There is no licence obligation to satisfy for anything currently committed.
+## Ships Inside the App
 
-## Engine
+| Component / Asset | Source | License | Notes |
+| --- | --- | --- | --- |
+| Godot Engine 4.8 | https://godotengine.org/license | MIT | Runtime engine for `games/arena-tag/` and Godot-based micro-games |
 
-Godot Engine 4.8, MIT licence — https://godotengine.org/license
+*(All art in `games/arena-tag/` is procedurally generated in GDScript and all committed audio cues are synthesized by `games/arena-tag/tools/gen_audio.py`.)*
 
-## If you add an asset
+## Build / Test Only — Not Shipped
 
-Record it here before committing:
+| Tool / Library | Source | License | Notes |
+| --- | --- | --- | --- |
+| Python 3 Standard Library | https://docs.python.org/3/license.html | PSF | Used by `scripts/validate-repo.py`, `scripts/report-ci-failure.py`, and `tools/fetch_assets.py` |
 
-```
-<file path>
-Source: <URL>
-Author: <name>
-Licence: <CC0 1.0 / CC BY 4.0 / royalty-free terms / written permission>
-Retrieved: <date>
-```
+## Local-Only / Gitignored Provenance Policy
 
-## Files deliberately kept out of version control
-
-`audio/local/` is gitignored (see `audio/local/README.md`). Anything dropped there is used at
-runtime but is not distributed with this repository, so its provenance stays with whoever put it
-there.
+- `sandbox/`, `shared/assets/local/`, `**/local-assets/`, and `games/*/audio/local/` are gitignored.
+- Downloaded third-party asset packs (e.g., via `tools/fetch_assets.py`), raw reference rips, and experimental third-party game clones stay local and are never distributed in this public repository.
+- When promoting a modified open-source game from `sandbox/` to `remixes/<slug>/`, add a `PROVENANCE.md` (from `templates/PROVENANCE.md`) and record its upstream license in the tables above before committing.

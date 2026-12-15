@@ -1,3 +1,51 @@
+# Project Operating Instructions (`AGENTS.md`)
+> **Scope:** Repo-specific facts only (inherits universal workflow from global `AGENTS.md` — never duplicate it here).
+
+## 1. Run & Recover (Quickstart for Humans & Low-Quota Models)
+* **Run Arena Tag (Godot 4.8):** `godot --path games/arena-tag` (editor: `godot -e --path games/arena-tag`)
+* **Verify Arena Tag Headless:** `godot --headless --path games/arena-tag --script res://tests/smoke_test.gd`
+* **List / Fetch Free Shared Asset Packs:** `python tools/fetch_assets.py --list` | `python tools/fetch_assets.py --fetch <pack-id>`
+* **Validate Repo Hygiene & Anchors:** `python scripts/validate-repo.py`
+* **If Broken:** Run `python scripts/validate-repo.py` first; check Section 6 traps below and `docs/DECISIONS_AND_TRAPS.md` before changing code.
+
+## 2. Constitutional Principle — Reuse-First / Don't Reinvent the Wheel
+Before writing code for any new game, remix, or major feature, **ALWAYS** run this 3-Step Pre-Flight:
+1. **Consult the Engine Playbook:** Check `docs/modules/engine-guide.md` to match Dimension (2D / 2.5D / 3D / Text-UI) + Genre + AI-friendliness + Vega 7 1080p 60 FPS budget. Never force one engine to do everything.
+2. **Search Before Building:** Search Google, GitHub, itch.io, Godot Asset Library, and npm for existing open-source games, starter kits, libraries, plugins, or real-world visual/technical references (e.g., real-life firearms, vehicles, physics kits) to reuse, fork, or adapt. Only build from scratch the parts that do not already exist.
+3. **Check Shared & Free Assets First:** Check `shared/assets/` and `shared/assets/manifest.json` (`tools/fetch_assets.py`) plus Kenney, Quaternius, Mixamo, Poly Haven, and itch.io before creating custom art/audio. Keep raw rips or unclear-license references strictly inside gitignored `sandbox/` or `*/local-assets/`.
+
+## 3. Repository Identity & Stack
+* **Project Name:** Game Development
+* **Verification Mode:** `[GitHub-First (Remote Configured)]` — Public repo at `https://github.com/Mostakim2005/game-development`
+* **Target Hardware Profile:** Ryzen 5 5600GT, 16 GB RAM, Vega 7 iGPU (locked 1080p 60 FPS, <2 GB core local engine footprint)
+* **Tier 1 Engines:** Godot 4.8 (`~\.local\bin\godot.exe`, GDScript) + TypeScript / HTML / CSS with Phaser 4 (2D), Three.js / Babylon.js (3D), and Neutralinojs for lightweight `.exe` packaging
+* **Tier 2 Specialist Engines (On Demand):** LÖVE / Love2D (Lua), Raylib (C/Go/Python), Ebitengine (Go), Ren'Py (Python)
+* **Shared Libraries & Local Ports:** `godot` registered in `ecosystem-registry.json`; no persistent local ports required.
+* **Integrates With:** None
+
+## 4. Verification & Build Commands
+* **Structure, UTF-8 & Anchor Hygiene:** `python scripts/validate-repo.py`
+* **Asset Manifest Check:** `python tools/fetch_assets.py --list`
+* **Arena Tag Headless Smoke Test:** `godot --headless --path games/arena-tag --script res://tests/smoke_test.gd`
+* **Arena Tag Visual Render Probe (GPU):** `godot --path games/arena-tag --script res://tests/render_probe.gd`
+* **Doc Impact Check:** `python "%USERPROFILE%\.agent-framework\skills\repo-sync\scripts\doc_graph.py" impact --git-diff .`
+
+## 5. Repository Layout
+* `games/` — Original micro-games & vertical slices, each self-contained with its own engine and `game.json` (e.g., `games/arena-tag/`)
+* `remixes/` — Tracked personalized/modified open-source games promoted from `sandbox/`, each requiring `PROVENANCE.md`
+* `sandbox/` — Gitignored local-only try-out area for cloning third-party games and raw experiments
+* `shared/assets/` — Universal engine-agnostic assets (`.glb`, `.png`, `.wav`, Tiled/LDtk, `data/*.json`), `manifest.json`, and gitignored `shared/assets/local/`
+* `templates/` — `GAME_BRIEF.md` and `PROVENANCE.md` starter templates
+* `tools/` — Workspace utilities (`fetch_assets.py`)
+* `scripts/` — Agents Framework `validate-repo.py` and `report-ci-failure.py`
+* `docs/` — `PRODUCT.md`, `ARCHITECTURE.md`, `DECISIONS_AND_TRAPS.md`, and `modules/engine-guide.md`
+
+## 6. Critical Trap Warnings (1-Line Pointers)
+*(Full rationale lives in `docs/DECISIONS_AND_TRAPS.md` and `games/arena-tag/docs/DECISIONS_AND_TRAPS.md`.)*
+* **Public Repo Hygiene:** Never commit `sandbox/`, `shared/assets/local/`, `**/local-assets/`, or `games/*/audio/local/` — keep unlicensed/raw reference rips local.
+* **Repo-Root-Relative Anchors:** `scripts/validate-repo.py` resolves `file :: symbol` anchors in root `docs/` and `AGENTS.md` from the repo root (use `games/arena-tag/scripts/main.gd :: _ready`, not bare game-local paths).
+* **1-Game-1-Runtime Rule:** Share universal assets (`.glb`, `.png`, `.wav`, `.json`) across engines, but never embed two game engines inside one runtime.
+
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 

@@ -1,0 +1,7 @@
+{
+  "name": "Arena Tag",
+  "engine": "godot-4.8",
+  "dimension": "3D",
+  "genre": "FPS/TPS Tactical Shooter",
+  "verify": "godot --headless --path games/arena-tag --script res://tests/smoke_test.gd"
+}

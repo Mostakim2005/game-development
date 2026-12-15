@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "destination": "shared/assets/local",
+  "packs": [
+    {
+      "id": "kenney-starter-3d",
+      "name": "Kenney Starter Kit 3D / Modular Packs",
+      "license": "CC0 1.0",
+      "homepage": "https://kenney.nl/assets",
+      "url": "https://kenney.nl/media/pages/assets/blaster-kit/341763d1e0-1710751264/kenney_blaster-kit.zip",
+      "formats": ["glb", "fbx", "obj"],
+      "notes": "Public-domain low-poly weapons and props; drop .glb files straight into Godot or Three.js."
+    },
+    {
+      "id": "kenney-ui-pack",
+      "name": "Kenney UI Pack",
+      "license": "CC0 1.0",
+      "homepage": "https://kenney.nl/assets/ui-pack",
+      "url": "https://kenney.nl/media/pages/assets/ui-pack/2914084624-1717672930/kenney_ui-pack.zip",
+      "formats": ["png", "svg"],
+      "notes": "Clean public-domain buttons, panels, and HUD icons for 2D/3D/web games."
+    },
+    {
+      "id": "quaternius-lowpoly",
+      "name": "Quaternius Free Low-Poly 3D Library",
+      "license": "CC0 1.0",
+      "homepage": "https://quaternius.com/index.html",
+      "url": "",
+      "formats": ["glb", "gltf"],
+      "notes": "Browse and download free animated low-poly characters, vehicles, and environments in .glb/.gltf format."
+    },
+    {
+      "id": "polyhaven-textures",
+      "name": "Poly Haven PBR Textures, Models & HDRIs",
+      "license": "CC0 1.0",
+      "homepage": "https://polyhaven.com/",
+      "url": "",
+      "formats": ["glb", "png", "exr"],
+      "notes": "Free CC0 PBR textures and lighting environments; use 1K/2K textures to stay locked at 60 FPS on Vega 7."
+    }
+  ]
+}
