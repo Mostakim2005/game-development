@@ -65,7 +65,7 @@ jobs:
         run: |
           set -eo pipefail
           echo "FAILED" > .ci-logs/05-integration-tests.status
-          echo "[SKIP] Godot headless smoke tests run locally via: godot --headless --path games/arena-tag --script res://tests/smoke_test.gd" 2>&1 | tee .ci-logs/05-integration-tests.log
+          echo "[SKIP] Godot headless smoke tests run locally via: godot --headless --path games/community-center-shooter --script res://tests/smoke_test.gd" 2>&1 | tee .ci-logs/05-integration-tests.log
           echo "PASSED" > .ci-logs/05-integration-tests.status
 
       - name: 6. E2E & Headless UI Tests (Optional)

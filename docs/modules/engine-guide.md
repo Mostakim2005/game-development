@@ -7,7 +7,8 @@ Executive synthesis of our multi-engine game development strategy, evaluated thr
 ## 1. Hardware & AI-First Constraints (Non-Negotiable Baseline)
 
 - **Target PC:** Ryzen 5 5600GT, 16 GB shared RAM, Vega 7 iGPU.
-- **Performance Target:** Locked **1080p 60 FPS** for all 2D, 2.5D, and stylized/low-poly 3D games (720p/900p acceptable only for occasional realistic-lighting experiments).
+- **Bare-Minimum Optimization Floor:** Every game **must** run at **30–45 FPS bare minimum** on mixed/optimized Vega 7 settings (never below 30 FPS), with **1080p 60 FPS** as the standard target for 2D, 2.5D, and stylized/mid-poly 3D games (using 60 Hz physics, FSR 2 upscaling, `MultiMeshInstance3D` batching, and LOD culling).
+- **Scalable Future dGPU Upgrade Path (6 GB / 8 GB VRAM):** Architect every 3D game with modular presets (`Low / Medium / High / Ultra (dGPU)`), 1K default textures that swap cleanly to 2K/4K, toggleable `SSAO / SSIL / SDFGI / Volumetric Fog / MSAA 4x`, and drop-in `.glb` character/weapon/vehicle slots so upgrading to a 6–8 GB VRAM dedicated GPU unlocks higher fidelity with zero code rewrite.
 - **Disk & RAM Budget:** Keep the core local toolchain under **2 GB** so it runs comfortably alongside an IDE, AI agents, and browser tabs inside 16 GB RAM.
 - **AI-Friendliness Rule:** AI coding agents excel with **plain-text scenes/code**, **strict compilers or headless CLI test loops**, and **small predictable APIs**. Engines with binary scenes/Blueprints or fragile GUID-heavy YAML slow AI down dramatically.
 - **Modding & Reuse Architecture:** Separate logic from data (`data/*.json` for weapons, rosters, quests, ballistics) and keep core simulation rules headless so AI can run automated tests without opening a GUI.
@@ -77,3 +78,17 @@ When you find an interesting open-source game on GitHub or itch.io to try out an
   - **Poly Haven** (`CC0`) — 1K/2K PBR textures, HDRIs, and 3D props.
   - **Mixamo** (Free account) — Rigged 3D humanoids + walk/run/shoot/melee animations (`.fbx` -> `.glb` via Blender or web converter).
   - **itch.io (Free Assets)** — Pixel sprite sheets, PS1 low-poly packs, retro SFX (always check per-pack license before committing).
+
+---
+
+## 6. Visual-Workaround Spectrum (Clean Detail Over Raw Photorealism)
+
+Indie and AA studios routinely achieve crisp, recognizable visuals at high FPS without AAA photorealism budgets. Pick the tier that fits the game and Vega 7's 30–45 FPS floor (60 FPS target):
+
+| Visual Tier | Recognizable Examples | Core Craft & Performance Trick |
+| :--- | :--- | :--- |
+| **Blocky / Lego / Voxel** | *BattleBit Remastered*, *Teardown*, *Minecraft*, *Unturned* | Iconic blocky silhouettes + crisp flat/vertex colors + fast physics/destruction; effortless 60–120 FPS even with huge maps and dozens of actors. |
+| **PS1 / Retro Crisp** | *Lethal Company*, *Ultrakill*, *Signalis*, *Dusk* | Low-poly meshes + sharp low-res textures + atmospheric fog/lighting; moody, distinctive, near-zero GPU load. |
+| **Stylized Clean** | *Valorant*, *Fortnite*, *Firewatch*, *Deep Rock Galactic* | Clean readable human anatomy & bold silhouettes + hand-painted/smooth roughness contrast (no noisy high-frequency clutter); scales effortlessly to 6–8 GB dGPUs. |
+| **Mid-Poly Realistic-ish** | *CS:GO*, *GTA San Andreas / GTA IV*, *PUBG*, *Foxhole* | Tapered/smooth mid-poly models + 1K triplanar PBR normal/roughness maps + overcast HDRI reflections + baked contact shadows; looks grounded while staying fast on Vega 7. |
+| **2.5D / Isometric / HD-2D** | *Foxhole*, *Hades*, *Dave the Diver*, *Project Zomboid* | Fixed/angled camera hides distant geometry, allowing rich foreground detail, dynamic lighting, and large crowds at locked 60 FPS. |

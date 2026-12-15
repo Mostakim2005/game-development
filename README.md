@@ -6,10 +6,10 @@ AI-first, multi-engine game development monorepo built around a **Reuse-First** 
 
 ```powershell
 # Play Arena Tag (Godot 4.8 vertical slice)
-godot --path games/arena-tag
+godot --path games/community-center-shooter
 
 # Run Arena Tag headless smoke test
-godot --headless --path games/arena-tag --script res://tests/smoke_test.gd
+godot --headless --path games/community-center-shooter --script res://tests/smoke_test.gd
 
 # List / fetch free CC0 asset packs into gitignored shared/assets/local/
 python tools/fetch_assets.py --list
@@ -23,7 +23,7 @@ python scripts/validate-repo.py
 
 | Path | Purpose |
 | --- | --- |
-| `games/` | Original micro-games & vertical slices (starts with `games/arena-tag/`) |
+| `games/` | Original micro-games & vertical slices (starts with `games/community-center-shooter/`) |
 | `remixes/` | Tracked personalized open-source games promoted from `sandbox/` (each with `PROVENANCE.md`) |
 | `sandbox/` | Gitignored local-only try-out area for cloning third-party games and raw experiments |
 | `shared/assets/` | Universal engine-agnostic assets (`.glb`, `.png`, `.wav`, Tiled/LDtk, `.json`) + `manifest.json` |

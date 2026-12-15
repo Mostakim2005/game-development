@@ -2,9 +2,10 @@
 > **Scope:** Repo-specific facts only (inherits universal workflow from global `AGENTS.md` — never duplicate it here).
 
 ## 1. Run & Recover (Quickstart for Humans & Low-Quota Models)
-* **Run Arena Tag (Godot 4.8):** `godot --path games/arena-tag` (editor: `godot -e --path games/arena-tag`)
-* **Verify Arena Tag Headless:** `godot --headless --path games/arena-tag --script res://tests/smoke_test.gd`
-* **List / Fetch Free Shared Asset Packs:** `python tools/fetch_assets.py --list` | `python tools/fetch_assets.py --fetch <pack-id>`
+* **Run Kirked (`games/community-center-shooter` generic FPS template, Godot 4.8):** `godot --path games/community-center-shooter` (editor: `godot -e --path games/community-center-shooter`)
+* **Verify Kirked Headless:** `godot --headless --path games/community-center-shooter --script res://tests/smoke_test.gd`
+* **Fetch Free CC0 PBR Textures, HDRI & glTF Props:** `py games/community-center-shooter/tools/fetch_pbr_assets.py`
+* **List / Fetch Free Shared Asset Packs:** `py tools/fetch_assets.py --list` | `py tools/fetch_assets.py --fetch <pack-id>`
 * **Validate Repo Hygiene & Anchors:** `python scripts/validate-repo.py`
 * **If Broken:** Run `python scripts/validate-repo.py` first; check Section 6 traps below and `docs/DECISIONS_AND_TRAPS.md` before changing code.
 
@@ -13,25 +14,28 @@ Before writing code for any new game, remix, or major feature, **ALWAYS** run th
 1. **Consult the Engine Playbook:** Check `docs/modules/engine-guide.md` to match Dimension (2D / 2.5D / 3D / Text-UI) + Genre + AI-friendliness + Vega 7 1080p 60 FPS budget. Never force one engine to do everything.
 2. **Search Before Building:** Search Google, GitHub, itch.io, Godot Asset Library, and npm for existing open-source games, starter kits, libraries, plugins, or real-world visual/technical references (e.g., real-life firearms, vehicles, physics kits) to reuse, fork, or adapt. Only build from scratch the parts that do not already exist.
 3. **Check Shared & Free Assets First:** Check `shared/assets/` and `shared/assets/manifest.json` (`tools/fetch_assets.py`) plus Kenney, Quaternius, Mixamo, Poly Haven, and itch.io before creating custom art/audio. Keep raw rips or unclear-license references strictly inside gitignored `sandbox/` or `*/local-assets/`.
+4. **Pragmatic Hybrid Composition ("No Black-and-White"):** Never treat engine, art, or tooling choices as rigid either-or rules — freely cherry-pick, customize, modify, and compose across **Godot 4.8**, **TypeScript/HTML/CSS/JS** (`Three.js`, `Babylon.js`, `Phaser`, `A-Frame`, `PixiJS`, `Yuka`), **Blender CLI** (`blender --background --python`), and CC0 `.glb`/PBR packs to get the job done cleanly (keeping 1 runtime engine per game).
+5. **Pre-Build Optimization Gate (`game-optimize`):** **Before building** any new game, rendering pipeline, level/asset system, or simulation loop — and whenever asked to optimize a game — load `.agents/skills/game-optimize/SKILL.md` (workspace mirror of `%USERPROFILE%\.agent-framework\game-development\skills\game-optimize\`) plus the 1–2 matching genre modules (`M1`–`M7`) and engine/asset references (`references/*.md`). Design **floor-upward** (Tier 0 UHD iGPU -> Tier 1 Vega 7 30–45+ / 60 FPS -> Tier 2 6–8 GB dGPU Ultra) with baked-first lighting, trim sheets, GPU instancing/batching, object pooling, sleep states, and zero banned post-processing (no RT, motion blur, film grain, chromatic aberration) so bottlenecks are prevented before they become problems.
 
 ## 3. Repository Identity & Stack
 * **Project Name:** Game Development
 * **Verification Mode:** `[GitHub-First (Remote Configured)]` — Public repo at `https://github.com/Mostakim2005/game-development`
-* **Target Hardware Profile:** Ryzen 5 5600GT, 16 GB RAM, Vega 7 iGPU (locked 1080p 60 FPS, <2 GB core local engine footprint)
+* **Target Hardware Profile:** Ryzen 5 5600GT, 16 GB RAM, Vega 7 iGPU (**30–45 FPS bare-minimum floor**, 1080p 60 FPS target, <2 GB core local engine footprint; scalable **6–8 GB VRAM dGPU** upgrade path via presets/2K–4K/Ultra toggles)
 * **Tier 1 Engines:** Godot 4.8 (`~\.local\bin\godot.exe`, GDScript) + TypeScript / HTML / CSS with Phaser 4 (2D), Three.js / Babylon.js (3D), and Neutralinojs for lightweight `.exe` packaging
 * **Tier 2 Specialist Engines (On Demand):** LÖVE / Love2D (Lua), Raylib (C/Go/Python), Ebitengine (Go), Ren'Py (Python)
-* **Shared Libraries & Local Ports:** `godot` registered in `ecosystem-registry.json`; no persistent local ports required.
+* **Shared Libraries & Local Ports:** `godot`, `blender` (5.3.1 CLI for `.glb` optimization/customization), `audacity`, `reaper`, and Python `pedalboard` (studio audio DSP) registered in `ecosystem-registry.json`; reusable 3D/game/animation/STEM assets (`threejs`, `babylonjs`, `aframe`, `phaser`, `pixijs`, `yuka`, `pbr-assets`) and audio toolchains (`audacity`, `reaper`, `ffmpeg-cli`) registered in `%LOCALAPPDATA%\SharedLibraries\libraries.json`; no persistent local ports required.
 * **Integrates With:** None
 
 ## 4. Verification & Build Commands
 * **Structure, UTF-8 & Anchor Hygiene:** `python scripts/validate-repo.py`
 * **Asset Manifest Check:** `python tools/fetch_assets.py --list`
-* **Arena Tag Headless Smoke Test:** `godot --headless --path games/arena-tag --script res://tests/smoke_test.gd`
-* **Arena Tag Visual Render Probe (GPU):** `godot --path games/arena-tag --script res://tests/render_probe.gd`
+* **Arena Tag Headless Smoke Test:** `godot --headless --path games/community-center-shooter --script res://tests/smoke_test.gd`
+* **Arena Tag Visual Render Probe (GPU):** `godot --path games/community-center-shooter --script res://tests/render_probe.gd`
 * **Doc Impact Check:** `python "%USERPROFILE%\.agent-framework\skills\repo-sync\scripts\doc_graph.py" impact --git-diff .`
 
 ## 5. Repository Layout
-* `games/` — Original micro-games & vertical slices, each self-contained with its own engine and `game.json` (e.g., `games/arena-tag/`)
+* `.agents/skills/` — Workspace-local agent skills mirrored from `%USERPROFILE%\.agent-framework\game-development\skills\` (including `game-optimize/` master skill + genre/engine submodules)
+* `games/` — Original micro-games & vertical slices, each self-contained with its own engine and `game.json` (e.g., `games/community-center-shooter/`)
 * `remixes/` — Tracked personalized/modified open-source games promoted from `sandbox/`, each requiring `PROVENANCE.md`
 * `sandbox/` — Gitignored local-only try-out area for cloning third-party games and raw experiments
 * `shared/assets/` — Universal engine-agnostic assets (`.glb`, `.png`, `.wav`, Tiled/LDtk, `data/*.json`), `manifest.json`, and gitignored `shared/assets/local/`
@@ -41,9 +45,9 @@ Before writing code for any new game, remix, or major feature, **ALWAYS** run th
 * `docs/` — `PRODUCT.md`, `ARCHITECTURE.md`, `DECISIONS_AND_TRAPS.md`, and `modules/engine-guide.md`
 
 ## 6. Critical Trap Warnings (1-Line Pointers)
-*(Full rationale lives in `docs/DECISIONS_AND_TRAPS.md` and `games/arena-tag/docs/DECISIONS_AND_TRAPS.md`.)*
-* **Public Repo Hygiene:** Never commit `sandbox/`, `shared/assets/local/`, `**/local-assets/`, or `games/*/audio/local/` — keep unlicensed/raw reference rips local.
-* **Repo-Root-Relative Anchors:** `scripts/validate-repo.py` resolves `file :: symbol` anchors in root `docs/` and `AGENTS.md` from the repo root (use `games/arena-tag/scripts/main.gd :: _ready`, not bare game-local paths).
+*(Full rationale lives in `docs/DECISIONS_AND_TRAPS.md` and `games/community-center-shooter/docs/DECISIONS_AND_TRAPS.md`.)*
+* **Public Repo Hygiene:** Never commit `sandbox/`, `shared/assets/local/`, `**/local-assets/`, `games/*/audio/local/`, or `games/*/assets/local/` (except `README.md`) — keep unlicensed/raw rips and heavy downloaded packs local.
+* **Repo-Root-Relative Anchors:** `scripts/validate-repo.py` resolves `file :: symbol` anchors in root `docs/` and `AGENTS.md` from the repo root (use `games/community-center-shooter/scripts/main.gd :: _ready`, not bare game-local paths).
 * **1-Game-1-Runtime Rule:** Share universal assets (`.glb`, `.png`, `.wav`, `.json`) across engines, but never embed two game engines inside one runtime.
 
 <!-- gitnexus:start -->

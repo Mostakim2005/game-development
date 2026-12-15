@@ -11,7 +11,7 @@ Permanent source of truth for what this multi-engine game development monorepo m
 ### Arena Tag (Godot 4.8 Vertical Slice)
 * **User Intention:** Playable first-/third-person tactical shooter slice in a suburban Community Center parking lot with destructible cars, AK-74 ballistics, diegetic bodycam HUD, visual-cone AI runner, and synthesized audio.
 * **Visual / UI Behavior:** Flat-shaded low-poly 3D running at 60+ FPS on Vega 7; click-to-capture mouse, `V` FP/TP toggle, `Ctrl+WASD` combat roll, `R` reload.
-* **Verified By:** `godot --headless --path games/arena-tag --script res://tests/smoke_test.gd`
+* **Verified By:** `godot --headless --path games/community-center-shooter --script res://tests/smoke_test.gd`
 
 ### Manifest-Driven Free Asset Fetcher
 * **User Intention:** Keep the public GitHub repo small and license-clean while making free CC0/MIT asset packs (Kenney, Quaternius, Poly Haven) one command away.

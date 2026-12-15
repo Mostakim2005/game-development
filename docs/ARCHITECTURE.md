@@ -1,6 +1,6 @@
 # Architecture (`ARCHITECTURE.md`)
 
-Workspace-level architecture for the **Game Development** multi-engine monorepo. Individual game internals live inside each game's own `docs/` folder (for example, `games/arena-tag/docs/ARCHITECTURE.md`).
+Workspace-level architecture for the **Game Development** multi-engine monorepo. Individual game internals live inside each game's own `docs/` folder (for example, `games/community-center-shooter/docs/ARCHITECTURE.md`).
 
 ## 1. Role-Based Monorepo Layout
 
@@ -9,7 +9,7 @@ Folders are organized by **project role**, not by engine, so prototypes can grad
 ```text
 Game Development/
 ├── games/                  # Original micro-games & vertical slices (each self-contained + game.json)
-│   └── arena-tag/          # Godot 4.8 3D tactical shooter vertical slice
+│   └── community-center-shooter/          # Godot 4.8 3D tactical shooter vertical slice
 ├── remixes/                # Tracked personalized open-source games promoted from sandbox/ (+ PROVENANCE.md)
 ├── sandbox/                # Gitignored local-only try-out area for third-party games & raw experiments
 ├── shared/
@@ -34,7 +34,7 @@ Game Development/
 ## 3. Headless Verification Contract
 
 Because AI agents drive development, every tracked game should expose a fast, headless CLI verification command recorded in its `game.json`:
-- **Godot 4.8:** `godot --headless --path games/<slug> --script res://tests/smoke_test.gd` (e.g., `games/arena-tag/scripts/main.gd :: _ready` exercised by `games/arena-tag/tests/smoke_test.gd`).
+- **Godot 4.8:** `godot --headless --path games/<slug> --script res://tests/smoke_test.gd` (e.g., `games/community-center-shooter/scripts/main.gd :: _ready` exercised by `games/community-center-shooter/tests/smoke_test.gd`).
 - **TypeScript (Phaser 4 / Three.js / Babylon.js):** `npx tsc --noEmit` + headless simulation unit tests (`npx vitest run`).
 - **Workspace Hygiene:** `scripts/validate-repo.py :: main` and `tools/fetch_assets.py :: main` run on every push/PR in `.github/workflows/ci.yml`.
 

@@ -31,12 +31,147 @@
     },
     {
       "id": "polyhaven-textures",
-      "name": "Poly Haven PBR Textures, Models & HDRIs",
+      "name": "Poly Haven PBR Textures, 1K glTF Props & 4-Weather HDRIs",
       "license": "CC0 1.0",
       "homepage": "https://polyhaven.com/",
       "url": "",
-      "formats": ["glb", "png", "exr"],
-      "notes": "Free CC0 PBR textures and lighting environments; use 1K/2K textures to stay locked at 60 FPS on Vega 7."
+      "formats": ["gltf", "glb", "jpg", "hdr"],
+      "notes": "Auto-fetched via games/community-center-shooter/tools/fetch_pbr_assets.py (~25 MB) and mirrored in %LOCALAPPDATA%\\SharedLibraries\\pbr-assets\\ for Godot, Three.js, Babylon.js, A-Frame, and STEM/animation apps."
+    },
+    {
+      "id": "godot-game-template",
+      "name": "Maaack's Godot 4 Game Template (Menus, Settings, Keybinds)",
+      "license": "MIT",
+      "homepage": "https://github.com/Maaack/Godot-Game-Template",
+      "url": "https://github.com/Maaack/Godot-Game-Template/archive/refs/heads/main.zip",
+      "formats": ["gd", "tscn"],
+      "notes": "~4 MB. Drop-in Godot 4 main menu, pause, audio/video settings, keybind remapper, and scene loader."
+    },
+    {
+      "id": "godot-beehave",
+      "name": "Beehave Behavior Tree AI Addon (Godot 4)",
+      "license": "MIT",
+      "homepage": "https://github.com/bitbrain/beehave",
+      "url": "https://github.com/bitbrain/beehave/archive/refs/heads/godot-4.x.zip",
+      "formats": ["gd"],
+      "notes": "~2 MB. Reusable behavior trees for enemy/ally/NPC AI across shooters, stealth, RPGs, and sims."
+    },
+    {
+      "id": "godot-phantom-camera",
+      "name": "Phantom Camera Addon (Godot 4 2D/3D)",
+      "license": "MIT",
+      "homepage": "https://github.com/ramokz/phantom-camera",
+      "url": "https://github.com/ramokz/phantom-camera/archive/refs/heads/main.zip",
+      "formats": ["gd"],
+      "notes": "~3 MB. Smooth 2D/3D tactical, third-person, top-down, and cinematic camera transitions."
+    },
+    {
+      "id": "kenney-car-kit",
+      "name": "Kenney Car Kit (40+ Vehicles)",
+      "license": "CC0 1.0",
+      "homepage": "https://kenney.nl/assets/car-kit",
+      "url": "",
+      "formats": ["glb", "fbx", "obj"],
+      "notes": "~4 MB. Sedans, vans, trucks, police, ambulance, and race cars for Godot, Three.js, and Babylon.js."
+    },
+    {
+      "id": "kenney-city-kits",
+      "name": "Kenney City Kit (Suburban, Commercial & Roads)",
+      "license": "CC0 1.0",
+      "homepage": "https://kenney.nl/assets/city-kit-suburban",
+      "url": "",
+      "formats": ["glb", "fbx", "obj"],
+      "notes": "~12 MB. Modular houses, shops, apartments, roads, sidewalks, and street props."
+    },
+    {
+      "id": "kenney-2d-sprites-cards",
+      "name": "Kenney 2D Platformer, Top-Down, Isometric & Card/Board Kits",
+      "license": "CC0 1.0",
+      "homepage": "https://kenney.nl/assets",
+      "url": "",
+      "formats": ["png", "svg"],
+      "notes": "~25 MB. Cross-engine 2D/2.5D sprites, tilesets, hex grids, and card decks for Godot 2D, Phaser 4, LOVE/Lua, and Ren'Py."
+    },
+    {
+      "id": "kenney-audio-sfx",
+      "name": "Kenney Impact, Interface, Digital & RPG Audio Packs",
+      "license": "CC0 1.0",
+      "homepage": "https://kenney.nl/assets/impact-sounds",
+      "url": "",
+      "formats": ["ogg", "wav"],
+      "notes": "~20 MB. Universal footsteps, impacts, UI clicks, and retro/sci-fi SFX for all engines."
+    },
+    {
+      "id": "quaternius-universal-characters",
+      "name": "Quaternius Universal Base Characters + Animation Library",
+      "license": "CC0 1.0",
+      "homepage": "https://quaternius.itch.io/",
+      "url": "",
+      "formats": ["glb", "gltf"],
+      "notes": "~55 MB. Stylized-realistic rigged humanoids + walk/run/crouch/aim/death animations for Godot, Three.js, and Babylon.js."
+    },
+    {
+      "id": "godot-dialogic",
+      "name": "Dialogic 2 (Godot 4 Dialogue & Story RPG System)",
+      "license": "MIT",
+      "homepage": "https://github.com/dialogic-godot/dialogic",
+      "url": "https://github.com/dialogic-godot/dialogic/archive/refs/heads/main.zip",
+      "formats": ["gd", "tscn"],
+      "notes": "Branching dialogues, portraits, timelines, and quest flags for Dialogue-Heavy RPGs and Story Adventures."
+    },
+    {
+      "id": "godot-statecharts",
+      "name": "Godot State Charts (Hierarchical State Machines)",
+      "license": "MIT",
+      "homepage": "https://github.com/derkork/godot-statecharts",
+      "url": "https://github.com/derkork/godot-statecharts/archive/refs/heads/main.zip",
+      "formats": ["gd", "tscn"],
+      "notes": "Clean hierarchical state machines for FPS weapons, enemy AI, 2D platformers, tactics, and sports."
+    },
+    {
+      "id": "godot-goldgdt",
+      "name": "GoldGdt (CS / Source-Style 3D FPS Movement Controller)",
+      "license": "MIT",
+      "homepage": "https://github.com/ratmarrow/GoldGdt",
+      "url": "https://github.com/ratmarrow/GoldGdt/archive/refs/heads/main.zip",
+      "formats": ["gd", "tscn"],
+      "notes": "Crisp CS/Quake/Source-style 3D FPS acceleration, air-strafe, crouch, and camera feel for Godot 4."
+    },
+    {
+      "id": "godot-proton-scatter",
+      "name": "ProtonScatter (GPU-Instanced Foliage, Rocks & Props)",
+      "license": "MIT",
+      "homepage": "https://github.com/HungryProton/scatter",
+      "url": "https://github.com/HungryProton/scatter/archive/refs/heads/main.zip",
+      "formats": ["gd", "tscn"],
+      "notes": "Procedural MultiMesh scattering for open-world forests, grass, rocks, and street props."
+    },
+    {
+      "id": "godot-card-framework",
+      "name": "Godot Card Game Framework (Card / Deckbuilder / Board)",
+      "license": "MIT",
+      "homepage": "https://github.com/db0/godot-card-game-framework",
+      "url": "https://github.com/db0/godot-card-game-framework/archive/refs/heads/main.zip",
+      "formats": ["gd", "tscn"],
+      "notes": "Drag-and-drop card hands, decks, piles, and targeting for deckbuilders and mini-game collections."
+    },
+    {
+      "id": "godot-limboai",
+      "name": "LimboAI (Behavior Trees & HSM for RTS / Adventure / Sports)",
+      "license": "MIT",
+      "homepage": "https://github.com/limbonaut/limboai",
+      "url": "https://github.com/limbonaut/limboai/archive/refs/heads/master.zip",
+      "formats": ["gd", "cpp"],
+      "notes": "High-performance Behavior Trees + Hierarchical State Machines for large AI crowds and RPGs."
+    },
+    {
+      "id": "godot-terrain3d",
+      "name": "Terrain3D (Clipmap Open-World Terrain for Godot 4)",
+      "license": "MIT",
+      "homepage": "https://github.com/TokisanGames/Terrain3D",
+      "url": "https://github.com/TokisanGames/Terrain3D/archive/refs/heads/main.zip",
+      "formats": ["gd", "cpp"],
+      "notes": "High-performance GPU clipmap terrain with sculpting and LODs for open-world, adventure, and driving games."
     }
   ]
 }

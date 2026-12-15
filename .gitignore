@@ -34,6 +34,9 @@ shared/assets/local/*
 !**/local-assets/README.md
 games/*/audio/local/*
 !games/*/audio/local/README.md
+games/*/assets/local/*
+!games/*/assets/local/README.md
+audio/local/
 
 # Local Scratch, CI Logs & Secrets
 TEMP_*.md
