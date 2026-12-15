@@ -15,6 +15,7 @@ signal fired
 
 const LowPoly := preload("res://scripts/lowpoly.gd")
 const Loot := preload("res://scripts/loot.gd")
+const Paintball := preload("res://scripts/paintball.gd")
 
 ## Resting arm lean, in radians. The arms are single pivots with no elbow, so a
 ## large forward lean is what lifts the hands to chest height for the ready pose.
@@ -23,14 +24,18 @@ const ARM_REST_L := 1.0
 
 @export var max_health := 60
 @export var move_speed := 4.6
+@export var pursuit_speed := 5.3
 @export var preferred_distance := 9.0
 @export var engage_range := 24.0
-@export var reaction_time := 0.34
-@export var fire_interval := 0.6
-@export var shot_damage := 7
+@export var reaction_time := 0.38
+@export var fire_interval := 0.55
+@export var burst_shots := 4
+@export var burst_interval := 0.13
+@export var projectile_speed := 210.0
+@export var shot_damage := 11
 @export var shot_spread := 0.045
 @export var turn_speed := 7.0
-@export var memory_seconds := 6.0
+@export var memory_seconds := 7.5
 
 var health := 60
 var alive := true
@@ -46,6 +51,7 @@ var _arm_r: Node3D
 var _head: Node3D
 var _gun: Node3D
 var _muzzle_flash: MeshInstance3D
+var _muzzle_point: Node3D
 var _walk := 0.0
 var _fall := 0.0
 var _muzzle := 0.0
@@ -56,7 +62,27 @@ var _has_memory := false
 var _fire_cooldown := 0.0
 var _strafe_sign := 1.0
 var _strafe_timer := 1.5
+var _flank_bias := 0.2
+var _search_time := 0.0
+const PATROL_POINTS: Array[Vector3] = [
+	Vector3(-10.0, 0.0, -1.5),
+	Vector3(0.0, 0.0, 1.5),
+	Vector3(10.0, 0.0, -1.0),
+	Vector3(-6.0, 0.0, 9.5),
+	Vector3(6.5, 0.0, 6.0),
+	Vector3(0.0, 0.0, -9.8),
+]
+const VISION_COS := 0.469  # cos(62 deg) -> ~124 deg forward visual cone
+
+var _burst_left := 0
 var _hit_flash := 0.0
+var _ammo := 14
+var _reload_timer := 0.0
+var _panic_timer := 0.0
+var _pose_pause := 0.0
+var _crouching := false
+var _patrol_index := 0
+var _scan_time := 0.0
 
 
 func _ready() -> void:
@@ -64,6 +90,7 @@ func _ready() -> void:
 	add_to_group("enemy")
 	_build_figure()
 	health_changed.emit(health, max_health)
+	_patrol_index = randi() % PATROL_POINTS.size()
 
 
 func setup(player: Node3D) -> void:
@@ -72,8 +99,10 @@ func setup(player: Node3D) -> void:
 
 func ai_hears(origin: Vector3) -> void:
 	_memory = origin
-	_memory_time = memory_seconds
+	# A shot is a much stronger cue than a footstep, so it holds the memory longer.
+	_memory_time = memory_seconds * 1.5
 	_has_memory = true
+	_search_time = 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -97,6 +126,12 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
+	_panic_timer = maxf(0.0, _panic_timer - delta)
+	_pose_pause = maxf(0.0, _pose_pause - delta)
+	if _reload_timer > 0.0:
+		_reload_timer = maxf(0.0, _reload_timer - delta)
+		if _reload_timer <= 0.0:
+			_ammo = 14
 	_tick_flash(delta)
 	_perceive(delta)
 	_move(delta)
@@ -121,55 +156,104 @@ func _move(delta: float) -> void:
 	var flat := target.global_position - global_position
 	flat.y = 0.0
 	var distance := flat.length()
+	var visible := _can_see_player()
 
 	var desired := Vector3.ZERO
-	if distance > 0.2:
+	if _pose_pause > 0.0 and _panic_timer <= 0.0 and _reload_timer <= 0.0:
+		# Amateur "tacticool" crouch-pause in the open before resuming.
+		_crouching = true
+		desired = Vector3.ZERO
+	elif _reload_timer > 0.0 and distance > 0.2:
+		# Fumbling a reload: awkwardly crouch and back away from the player.
+		_crouching = true
+		var away := -flat / distance
+		desired = away + Vector3(-away.z, 0.0, away.x) * _strafe_sign * 0.5
+	elif visible and distance > 0.2:
 		var forward := flat / distance
 		var side := Vector3(-forward.z, 0.0, forward.x) * _strafe_sign
+		_crouching = _panic_timer <= 0.0 and distance > 8.0 and distance < 16.0 and randf() < 0.015
 
-		if distance > preferred_distance + 1.5:
-			desired = forward * 1.0
-		elif distance < preferred_distance - 2.5:
-			desired = forward * -0.9
+		if _panic_timer > 0.0:
+			# Panicked after being hit: scramble sideways aggressively.
+			desired = -forward * 0.4 + side * 1.35
+		elif distance > preferred_distance + 2.0:
+			desired = forward + side * 0.3
+		elif distance < preferred_distance - 3.0:
+			desired = -forward + side * 0.4
+		elif health < max_health * 0.5:
+			desired = -forward * 0.6 + side
 		else:
-			desired = forward * 0.15 + side * 0.85
+			# Amateur over-peek: occasionally commits too wide into the open lane.
+			desired = forward * 0.14 + side * 1.15
 
-		_strafe_timer -= delta
-		if _strafe_timer <= 0.0:
-			_strafe_sign = -_strafe_sign
-			_strafe_timer = randf_range(1.4, 2.8)
+		desired += side * _flank_bias
+	else:
+		_crouching = false
+		desired = _search_step(delta)
 
-	if not _can_see_player() and _has_memory:
-		desired = _memory - global_position
-		desired.y = 0.0
-		if desired.length_squared() > 0.01:
-			desired = desired.normalized()
+	_strafe_timer -= delta
+	if _strafe_timer <= 0.0:
+		_strafe_sign = -_strafe_sign
+		_strafe_timer = randf_range(1.1, 2.5)
+		_flank_bias = randf_range(-0.32, 0.32)
+		if visible and _panic_timer <= 0.0 and _reload_timer <= 0.0 and randf() < 0.25:
+			_pose_pause = 0.55
 
-	if desired.length_squared() > 0.0:
-		desired = _steer(desired.normalized())
-
-	var planar := desired * move_speed
-	var weight := 1.0 - exp(-9.0 * delta)
-	velocity.x = lerpf(velocity.x, planar.x, weight)
-	velocity.z = lerpf(velocity.z, planar.z, weight)
+	var speed := (move_speed * 0.68 if _crouching else move_speed) if visible else pursuit_speed
+	if desired.length_squared() > 0.0001:
+		var steered := _steer(desired.normalized())
+		var planar := steered * speed
+		var weight := 1.0 - exp(-9.0 * delta)
+		velocity.x = lerpf(velocity.x, planar.x, weight)
+		velocity.z = lerpf(velocity.z, planar.z, weight)
+	else:
+		velocity.x = lerpf(velocity.x, 0.0, 1.0 - exp(-9.0 * delta))
+		velocity.z = lerpf(velocity.z, 0.0, 1.0 - exp(-9.0 * delta))
 	move_and_slide()
 
-	if flat.length_squared() > 0.01:
-		var wanted := atan2(-flat.x, -flat.z)
+	# Face the player when visible, otherwise face memory or patrol direction with visual scanning.
+	_scan_time += delta
+	var face_point := target.global_position if visible else (_memory if _has_memory else PATROL_POINTS[_patrol_index])
+	var to_face := face_point - global_position
+	to_face.y = 0.0
+	if to_face.length_squared() > 0.01:
+		var scan_offset := 0.0 if visible else sin(_scan_time * 1.35) * 0.48
+		var wanted := atan2(-to_face.x, -to_face.z) + scan_offset
 		rotation.y = lerp_angle(rotation.y, wanted, clampf(turn_speed * delta, 0.0, 1.0))
+
+
+## Walks to the last known position if alerted; otherwise patrols the parking lot visually scanning.
+func _search_step(delta: float) -> Vector3:
+	if _has_memory:
+		var to_memory := _memory - global_position
+		to_memory.y = 0.0
+		if to_memory.length() > 1.2:
+			return to_memory.normalized()
+		_search_time += delta
+		return Vector3(-sin(_search_time * 1.4), 0.0, -cos(_search_time * 1.4))
+
+	var wp: Vector3 = PATROL_POINTS[_patrol_index]
+	var to_wp := wp - global_position
+	to_wp.y = 0.0
+	if to_wp.length() < 1.8:
+		_patrol_index = (_patrol_index + 1 + (randi() % 2)) % PATROL_POINTS.size()
+		wp = PATROL_POINTS[_patrol_index]
+		to_wp = wp - global_position
+		to_wp.y = 0.0
+	return to_wp.normalized() if to_wp.length_squared() > 0.01 else Vector3.ZERO
 
 
 func _steer(desired: Vector3) -> Vector3:
 	if not _blocked(desired):
 		return desired
-	for angle in [0.9, -0.9, 1.8, -1.8]:
+	for angle in [0.6, -0.6, 1.2, -1.2, 1.9, -1.9]:
 		var candidate := desired.rotated(Vector3.UP, angle)
 		if not _blocked(candidate):
 			return candidate
 	return -desired
 
 
-func _blocked(direction: Vector3, distance := 2.0) -> bool:
+func _blocked(direction: Vector3, distance := 1.7) -> bool:
 	var from := global_position + Vector3.UP * 1.0
 	var query := PhysicsRayQueryParameters3D.create(from, from + direction * distance, 1)
 	query.exclude = [get_rid()]
@@ -179,11 +263,20 @@ func _blocked(direction: Vector3, distance := 2.0) -> bool:
 func _can_see_player() -> bool:
 	if target == null or not is_instance_valid(target):
 		return false
-	var eyes := global_position + Vector3.UP * 1.55
-	var chest: Vector3 = target.global_position + Vector3.UP * 1.2
+	var eyes := global_position + Vector3.UP * (1.15 if _crouching else 1.55)
+	var aim_h: float = float(target.call("get_aim_target_height")) if target.has_method("get_aim_target_height") else 1.2
+	var chest: Vector3 = target.global_position + Vector3.UP * aim_h
 	var distance := eyes.distance_to(chest)
 	if distance > engage_range:
 		return false
+	# True visual FOV cone: enemy must actually be facing toward the player to spot them.
+	var to_player_flat := chest - eyes
+	to_player_flat.y = 0.0
+	if to_player_flat.length_squared() > 0.01:
+		var fwd := -global_transform.basis.z
+		fwd.y = 0.0
+		if fwd.length_squared() > 0.01 and fwd.normalized().dot(to_player_flat.normalized()) < VISION_COS:
+			return false
 	var query := PhysicsRayQueryParameters3D.create(eyes, chest, 3)
 	query.exclude = [get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -191,31 +284,87 @@ func _can_see_player() -> bool:
 
 
 func _try_fire() -> void:
-	if _fire_cooldown > 0.0 or _seen_time < reaction_time:
+	if _fire_cooldown > 0.0 or _reload_timer > 0.0 or not _can_see_player():
 		return
-	if not _can_see_player():
+	if _ammo <= 0:
+		_reload_timer = 2.4
+		_burst_left = 0
 		return
-	_fire_cooldown = fire_interval
-	_muzzle = 1.0
 
-	var eyes := global_position + Vector3.UP * 1.55
-	var aim: Vector3 = (target.global_position + Vector3.UP * 1.2) - eyes
-	var direction := aim.normalized()
-	direction = (direction + Vector3(
-		randf_range(-shot_spread, shot_spread),
-		randf_range(-shot_spread, shot_spread),
-		0.0
+	# Reaction scales with range: a runner in your face reacts faster than one across
+	# the field. That single curve is most of what makes the AI feel fair.
+	var flat := target.global_position - global_position
+	flat.y = 0.0
+	var needed := reaction_time * clampf(flat.length() / 12.0, 0.6, 1.4)
+	if _seen_time < needed:
+		return
+
+	if _burst_left <= 0:
+		_burst_left = randi_range(3, burst_shots + 1)
+	_fire_ball()
+	_ammo -= 1
+	_burst_left -= 1
+	if _ammo <= 0:
+		_reload_timer = 2.4
+		_burst_left = 0
+		return
+
+	if _burst_left > 0:
+		_fire_cooldown = burst_interval
+	else:
+		# Between bursts: change the angle instead of trading shots from a standstill.
+		_fire_cooldown = randf_range(0.55, 1.15)
+		_strafe_timer = minf(_strafe_timer, randf_range(0.35, 0.8))
+		if randf() < 0.5:
+			_strafe_sign = -_strafe_sign
+
+
+func _fire_ball() -> void:
+	var origin := _muzzle_point.global_position
+	var direction := (_lead_target(origin) - origin).normalized()
+	var spread := shot_spread * (2.4 if _panic_timer > 0.0 else 1.0)
+	direction = _spread_direction(direction, spread)
+
+	var ball: Node3D = Paintball.new()
+	ball.set("is_bullet", true)
+	ball.set("base_damage", shot_damage)
+	ball.set("color", Color("ffb85c"))
+	ball.set("falloff_start", 12.0)
+	ball.set("falloff_end", 48.0)
+	ball.set("minimum_damage_scale", 0.7)
+	ball.set("gravity", 3.0)
+	get_parent().add_child(ball)
+	ball.global_position = origin
+	ball.call("launch", direction * projectile_speed, get_rid())
+
+	_muzzle = 1.0
+	fired.emit()
+
+
+func _lead_target(origin: Vector3) -> Vector3:
+	var aim_h: float = float(target.call("get_aim_target_height")) if target.has_method("get_aim_target_height") else 1.15
+	var aim: Vector3 = target.global_position + Vector3.UP * aim_h
+	if target is CharacterBody3D:
+		var travel := origin.distance_to(aim) / maxf(1.0, projectile_speed)
+		var drift: Vector3 = (target as CharacterBody3D).velocity
+		aim += Vector3(drift.x, 0.0, drift.z) * travel * 0.75
+	return aim
+
+
+func _spread_direction(direction: Vector3, spread: float) -> Vector3:
+	if spread <= 0.0:
+		return direction
+	var basis := Basis.looking_at(direction, Vector3.UP)
+	return (basis * Vector3(
+		randf_range(-spread, spread),
+		randf_range(-spread, spread),
+		-1.0
 	)).normalized()
 
-	var query := PhysicsRayQueryParameters3D.create(eyes, eyes + direction * engage_range, 3)
-	query.exclude = [get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return
-	var collider: Object = hit.collider
-	if collider != null and collider.has_method("take_damage"):
-		collider.take_damage(shot_damage, hit.position)
-	fired.emit()
+
+## Paintballs ask for this to work out whether the hit was a head hit.
+func hit_multiplier_at(at: Vector3) -> float:
+	return 2.0 if at.y - global_position.y > 1.5 else 1.0
 
 
 func take_damage(amount: int, _at: Vector3 = Vector3.ZERO) -> void:
@@ -223,6 +372,9 @@ func take_damage(amount: int, _at: Vector3 = Vector3.ZERO) -> void:
 		return
 	health = maxi(0, health - amount)
 	_hit_flash = 1.0
+	_panic_timer = 1.4
+	_pose_pause = 0.0
+	_strafe_sign = -_strafe_sign
 	health_changed.emit(health, max_health)
 	if health == 0:
 		alive = false
@@ -276,6 +428,7 @@ func _animate(delta: float) -> void:
 
 	var speed := Vector2(velocity.x, velocity.z).length()
 	var settle := 1.0 - exp(-9.0 * delta)
+	var crouch_drop := -0.34 if _crouching else 0.0
 	if speed > 0.25:
 		_walk += delta * speed * 3.2
 		var swing := sin(_walk) * 0.58
@@ -283,112 +436,115 @@ func _animate(delta: float) -> void:
 		_leg_r.rotation.x = -swing
 		_arm_l.rotation.x = ARM_REST_L - swing * 0.2
 		_arm_r.rotation.x = ARM_REST_R + swing * 0.1
-		_rig.position.y = absf(cos(_walk)) * 0.035
+		_rig.position.y = lerpf(_rig.position.y, crouch_drop + absf(cos(_walk)) * 0.035, settle)
 		_head.rotation.y = sin(_walk * 0.5) * 0.12
 	else:
 		_leg_l.rotation.x = lerpf(_leg_l.rotation.x, 0.0, settle)
 		_leg_r.rotation.x = lerpf(_leg_r.rotation.x, 0.0, settle)
 		_arm_l.rotation.x = lerpf(_arm_l.rotation.x, ARM_REST_L, settle)
 		_arm_r.rotation.x = lerpf(_arm_r.rotation.x, ARM_REST_R, settle)
-		_rig.position.y = lerpf(_rig.position.y, 0.0, settle)
+		_rig.position.y = lerpf(_rig.position.y, crouch_drop, settle)
 		_head.rotation.y = lerpf(_head.rotation.y, 0.0, settle)
 
 
 # --- figure ----------------------------------------------------------------
 
+## Refined realistic-ish low-poly human "wannabe tactical larper":
+## Uses tapered low-poly cylinders and spheres for natural human proportions (less boxy)
+## while staying flat-shaded low-poly: cap dome + brim, sunglasses, nose, beard, collar,
+## rolled hoodie sleeves, plate carrier with straps/radio, cargo pants with kneepads, AK rifle.
 func _build_figure() -> void:
 	_rig = Node3D.new()
 	_rig.name = "Rig"
 	add_child(_rig)
 
-	var cloth := _material(Color("4a545c"))
-	var vest := _material(Color("6b7a58"))
-	var pouch := _material(Color("58654a"))
-	var dark := _material(Color("2a3036"))
-	var boot := _material(Color("202428"))
-	var glove := _material(Color("333a40"))
-	var helmet := _material(Color("5a6650"))
-	var accent := _material(Color("ef9a33"))
-	var steel := _material(Color("a3abae"))
-	var visor := _visor_material()
+	var pants := _material(Color("8a7e64"))
+	var shirt := _material(Color("4c5359"))
+	var vest := _material(Color("9d8a68"))
+	var pouch := _material(Color("6d614a"))
+	var dark := _material(Color("24282c"))
+	var boot := _material(Color("1e2124"))
+	var glove := _material(Color("2e3236"))
+	var skin := _material(Color("cfa07a"))
+	var beard := _material(Color("473629"))
+	var cap := _material(Color("4b5442"))
+	var shades := _material(Color("161a1e"))
+	var steel := _material(Color("454b50"))
+	var wood := _material(Color("6d462a"))
 
-	# Legs pivot at the hip. Boots reach the ground at y = 0.
-	_leg_l = _pivot(_rig, Vector3(-0.18, 0.86, 0.0))
-	_leg_r = _pivot(_rig, Vector3(0.18, 0.86, 0.0))
+	# Legs: anatomically tapered thighs & calves, kneepads, shaped boots.
+	_leg_l = _pivot(_rig, Vector3(-0.14, 0.86, 0.0))
+	_leg_r = _pivot(_rig, Vector3(0.14, 0.86, 0.0))
 	for leg in [_leg_l, _leg_r]:
-		_part(leg, Vector3(0.26, 0.68, 0.3), cloth, Vector3(0.0, -0.36, 0.0))
-		_part(leg, Vector3(0.2, 0.16, 0.06), dark, Vector3(0.0, -0.38, -0.17))
-		_part(leg, Vector3(0.3, 0.16, 0.42), boot, Vector3(0.0, -0.78, -0.04))
+		_tcylinder(leg, 0.115, 0.088, 0.36, pants, Vector3(0.0, -0.18, 0.0))
+		_tcylinder(leg, 0.090, 0.068, 0.34, pants, Vector3(0.0, -0.52, 0.0))
+		_part(leg, Vector3(0.13, 0.13, 0.06), dark, Vector3(0.0, -0.36, -0.10))
+		_part(leg, Vector3(0.18, 0.12, 0.28), boot, Vector3(0.0, -0.77, -0.04))
 
-	# Hips and belt.
-	_part(_rig, Vector3(0.6, 0.2, 0.36), cloth, Vector3(0.0, 0.9, 0.0))
-	_part(_rig, Vector3(0.66, 0.08, 0.4), dark, Vector3(0.0, 1.0, 0.0))
+	# Pelvis, duty belt, and pouches.
+	_part(_rig, Vector3(0.46, 0.20, 0.28), pants, Vector3(0.0, 0.90, 0.0))
+	_part(_rig, Vector3(0.50, 0.075, 0.31), dark, Vector3(0.0, 1.00, 0.0))
 
-	# Torso: body, vest, pouches, backpack. -Z is the figure's front.
-	_part(_rig, Vector3(0.64, 0.52, 0.38), cloth, Vector3(0.0, 1.24, 0.0))
-	_part(_rig, Vector3(0.7, 0.4, 0.44), vest, Vector3(0.0, 1.24, 0.0))
-	for x in [-0.2, 0.0, 0.2]:
-		_part(_rig, Vector3(0.14, 0.16, 0.07), pouch, Vector3(x, 1.14, -0.235))
-	_part(_rig, Vector3(0.42, 0.44, 0.2), vest, Vector3(0.0, 1.28, 0.28))
-	_part(_rig, Vector3(0.08, 0.3, 0.02), accent, Vector3(-0.28, 1.26, -0.225))
-	_part(_rig, Vector3(0.08, 0.3, 0.02), accent, Vector3(0.28, 1.26, -0.225))
+	# Torso: anatomical chest/waist + oversized tan plate carrier + shoulder straps + radio.
+	_part(_rig, Vector3(0.48, 0.48, 0.26), shirt, Vector3(0.0, 1.24, 0.0))
+	_part(_rig, Vector3(0.46, 0.36, 0.32), vest, Vector3(0.0, 1.23, 0.0))
+	for sx in [-0.15, 0.15]:
+		_part(_rig, Vector3(0.07, 0.12, 0.28), vest, Vector3(sx, 1.44, 0.0))
+	for x in [-0.14, 0.0, 0.14]:
+		_part(_rig, Vector3(0.10, 0.15, 0.07), pouch, Vector3(x, 1.14, -0.18))
+	_part(_rig, Vector3(0.28, 0.32, 0.13), pouch, Vector3(0.0, 1.25, 0.21))
+	# Radio + antenna on left shoulder strap.
+	_part(_rig, Vector3(0.06, 0.13, 0.05), dark, Vector3(-0.18, 1.32, -0.16))
+	_cylinder(_rig, 0.008, 0.24, dark, Vector3(-0.19, 1.48, -0.16))
 
-	# Radio on the left shoulder, with a small status light.
-	_part(_rig, Vector3(0.07, 0.16, 0.06), dark, Vector3(-0.3, 1.34, -0.19))
-	_sphere(_rig, 0.018, visor, Vector3(-0.3, 1.41, -0.225))
-
-	# Shoulder pads and arms. The right hand carries the blaster.
-	_sphere(_rig, 0.15, vest, Vector3(-0.42, 1.42, 0.0), Vector3(1.0, 0.85, 1.0))
-	_sphere(_rig, 0.15, vest, Vector3(0.42, 1.42, 0.0), Vector3(1.0, 0.85, 1.0))
-	_arm_l = _pivot(_rig, Vector3(-0.42, 1.4, 0.0))
-	_arm_r = _pivot(_rig, Vector3(0.42, 1.4, 0.0))
-	# Forward, weapon-ready pose. The arm has no elbow, so it leans a long way
-	# forward to bring the hands up to chest height. _animate adds the walk swing.
-	_arm_l.rotation.z = 0.3
+	# Rounded shoulders + cylindrical rolled-sleeve upper arms + tapered forearms + gloves.
+	_sphere(_rig, 0.11, shirt, Vector3(-0.31, 1.41, 0.0))
+	_sphere(_rig, 0.11, shirt, Vector3(0.31, 1.41, 0.0))
+	_arm_l = _pivot(_rig, Vector3(-0.31, 1.40, 0.0))
+	_arm_r = _pivot(_rig, Vector3(0.31, 1.40, 0.0))
+	_arm_l.rotation.z = 0.24
 	_arm_r.rotation.z = -0.14
 	_arm_l.rotation.x = ARM_REST_L
 	_arm_r.rotation.x = ARM_REST_R
 	for arm in [_arm_l, _arm_r]:
-		_part(arm, Vector3(0.17, 0.4, 0.19), cloth, Vector3(0.0, -0.2, 0.0))
-		_part(arm, Vector3(0.16, 0.08, 0.18), dark, Vector3(0.0, -0.4, 0.0))
-		_part(arm, Vector3(0.15, 0.3, 0.17), cloth, Vector3(0.0, -0.55, 0.0))
-		_part(arm, Vector3(0.17, 0.15, 0.19), glove, Vector3(0.0, -0.74, 0.0))
+		_tcylinder(arm, 0.082, 0.066, 0.34, shirt, Vector3(0.0, -0.18, 0.0))
+		_tcylinder(arm, 0.064, 0.048, 0.28, skin, Vector3(0.0, -0.48, 0.0))
+		_sphere(arm, 0.064, glove, Vector3(0.0, -0.66, 0.0), Vector3(0.95, 1.15, 0.95))
 
-	# Head: balaclava, helmet, visor bar, breather. No face and no insignia.
-	_head = _pivot(_rig, Vector3(0.0, 1.5, 0.0))
-	_part(_rig, Vector3(0.2, 0.1, 0.2), dark, Vector3(0.0, 1.5, 0.0))
-	_part(_head, Vector3(0.34, 0.27, 0.32), dark, Vector3(0.0, 0.11, 0.0))
-	_sphere(_head, 0.22, helmet, Vector3(0.0, 0.18, 0.0), Vector3(1.06, 0.92, 1.06))
-	_part(_head, Vector3(0.3, 0.1, 0.05), visor, Vector3(0.0, 0.14, -0.165))
-	_part(_head, Vector3(0.12, 0.07, 0.07), dark, Vector3(0.0, 0.03, -0.17))
-	_cylinder(_head, 0.07, 0.06, dark, Vector3(-0.17, 0.13, 0.0), Vector3(0.0, 0.0, PI * 0.5))
-	_cylinder(_head, 0.07, 0.06, dark, Vector3(0.17, 0.13, 0.0), Vector3(0.0, 0.0, PI * 0.5))
+	# Realistic low-poly head: cylindrical neck, rounded skull, nose, beard, shades, curved cap.
+	_head = _pivot(_rig, Vector3(0.0, 1.48, 0.0))
+	_cylinder(_head, 0.065, 0.10, skin, Vector3(0.0, 0.04, 0.0))
+	_sphere(_head, 0.135, skin, Vector3(0.0, 0.18, 0.0), Vector3(0.92, 1.08, 0.96))
+	_part(_head, Vector3(0.04, 0.05, 0.05), skin, Vector3(0.0, 0.17, -0.13))
+	_sphere(_head, 0.115, beard, Vector3(0.0, 0.11, -0.045), Vector3(0.96, 0.72, 0.85))
+	_part(_head, Vector3(0.21, 0.058, 0.06), shades, Vector3(0.0, 0.20, -0.11))
+	_sphere(_head, 0.142, cap, Vector3(0.0, 0.25, 0.01), Vector3(0.96, 0.68, 1.02))
+	_part(_head, Vector3(0.19, 0.024, 0.13), cap, Vector3(0.0, 0.245, -0.15), Vector3(0.08, 0.0, 0.0))
 
-	# Blaster, carried in the right hand. The pivot cancels the arm's lean and
-	# outward angle so the barrel stays level while the arm swings.
-	_gun = _pivot(_arm_r, Vector3(0.0, -0.7, 0.0))
+	# AK-style rifle in right hand.
+	_gun = _pivot(_arm_r, Vector3(0.0, -0.64, 0.0))
 	_gun.rotation.x = -ARM_REST_R
 	_gun.rotation.z = 0.14
-	_gun.position += Vector3(-0.1, 0.05, 0.0)
-	_gun.scale = Vector3.ONE * 1.16
-	_part(_gun, Vector3(0.13, 0.16, 0.42), dark, Vector3(0.0, 0.04, -0.22))
-	_part(_gun, Vector3(0.11, 0.11, 0.26), dark, Vector3(0.0, 0.05, -0.52))
-	# Hopper and air tank: the marker silhouette, readable even at 10 m.
-	_cylinder(_gun, 0.03, 0.07, dark, Vector3(0.0, 0.15, -0.18), Vector3.ZERO)
-	_sphere(_gun, 0.075, accent, Vector3(0.0, 0.215, -0.18))
-	_cylinder(_gun, 0.065, 0.24, steel, Vector3(0.0, -0.02, 0.18), Vector3(PI * 0.5 + 0.16, 0.0, 0.0))
-	_part(_gun, Vector3(0.135, 0.135, 0.05), accent, Vector3(0.0, 0.05, -0.6))
-	_part(_gun, Vector3(0.09, 0.18, 0.1), accent, Vector3(0.0, -0.1, -0.2))
-	_part(_gun, Vector3(0.08, 0.1, 0.14), dark, Vector3(0.0, 0.08, 0.0))
-	_part(_gun, Vector3(0.012, 0.07, 0.2), accent, Vector3(0.07, 0.04, -0.22))
-	_part(_gun, Vector3(0.012, 0.07, 0.2), accent, Vector3(-0.07, 0.04, -0.22))
-	_part(_gun, Vector3(0.016, 0.04, 0.16), steel, Vector3(0.0, 0.125, -0.2))
-	_cylinder(_gun, 0.045, 0.12, steel, Vector3(0.0, 0.05, -0.68), Vector3(PI * 0.5, 0.0, 0.0))
+	_gun.position += Vector3(-0.08, 0.05, 0.0)
+	_gun.scale = Vector3.ONE * 1.10
+	_part(_gun, Vector3(0.072, 0.095, 0.34), dark, Vector3(0.0, 0.04, -0.14))
+	_part(_gun, Vector3(0.064, 0.038, 0.28), steel, Vector3(0.0, 0.095, -0.14))
+	_part(_gun, Vector3(0.055, 0.10, 0.25), wood, Vector3(0.0, 0.015, 0.15), Vector3(-0.08, 0.0, 0.0))
+	_part(_gun, Vector3(0.068, 0.074, 0.22), wood, Vector3(0.0, 0.045, -0.41))
+	_cylinder(_gun, 0.015, 0.34, steel, Vector3(0.0, 0.055, -0.56), Vector3(PI * 0.5, 0.0, 0.0))
+	_part(_gun, Vector3(0.046, 0.14, 0.082), wood, Vector3(0.0, -0.07, -0.22), Vector3(-0.18, 0.0, 0.0))
+	_part(_gun, Vector3(0.044, 0.12, 0.080), wood, Vector3(0.0, -0.18, -0.255), Vector3(-0.34, 0.0, 0.0))
+
 	_muzzle_flash = _cylinder(
-		_gun, 0.07, 0.1, _emit_material(), Vector3(0.0, 0.05, -0.79), Vector3(PI * 0.5, 0.0, 0.0)
+		_gun, 0.06, 0.09, _emit_material(), Vector3(0.0, 0.055, -0.78), Vector3(PI * 0.5, 0.0, 0.0)
 	)
 	_muzzle_flash.visible = false
 	_muzzle_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	_muzzle_point = Node3D.new()
+	_muzzle_point.name = "Muzzle"
+	_muzzle_point.position = Vector3(0.0, 0.055, -0.76)
+	_gun.add_child(_muzzle_point)
 
 
 func _material(color: Color) -> StandardMaterial3D:
@@ -451,6 +607,24 @@ func _cylinder(
 ) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = LowPoly.cylinder(radius, height, 8)
+	instance.material_override = material
+	instance.position = at
+	instance.rotation = rotation
+	parent.add_child(instance)
+	return instance
+
+
+func _tcylinder(
+	parent: Node3D,
+	r_top: float,
+	r_bot: float,
+	height: float,
+	material: StandardMaterial3D,
+	at: Vector3,
+	rotation := Vector3.ZERO
+) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = LowPoly.tapered_cylinder(r_top, r_bot, height, 8)
 	instance.material_override = material
 	instance.position = at
 	instance.rotation = rotation

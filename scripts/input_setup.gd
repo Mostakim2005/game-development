@@ -10,7 +10,17 @@ const KEY_BINDINGS := {
 	"move_left": [KEY_A, KEY_LEFT],
 	"move_right": [KEY_D, KEY_RIGHT],
 	"jump": [KEY_SPACE],
-	"restart": [KEY_R],
+	"crouch": [KEY_C],
+	"prone": [KEY_Z],
+	"reload": [KEY_R],
+	"restart": [KEY_ENTER],
+	"toggle_view": [KEY_V],
+	"toggle_sfx": [KEY_M],
+	"toggle_ambient": [KEY_B],
+	"toggle_bodycam": [KEY_F],
+	"weapon_1": [KEY_1],
+	"weapon_2": [KEY_2],
+	"weapon_3": [KEY_3],
 }
 
 
@@ -24,6 +34,7 @@ func _ready() -> void:
 			InputMap.action_add_event(action, event)
 
 	_add_mouse_action("fire", MOUSE_BUTTON_LEFT)
+	_add_mouse_action("aim", MOUSE_BUTTON_RIGHT)
 
 
 func _add_mouse_action(action: StringName, button: MouseButton) -> void:

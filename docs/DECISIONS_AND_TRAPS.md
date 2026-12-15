@@ -81,6 +81,62 @@ the desktop pointer in the window with no visible cursor. Capture now happens on
 (`player.gd :: _unhandled_input`, signals `captured` / `released`), and `main.gd` shows
 "CLICK TO PLAY" until then. Probes additionally force the mouse visible.
 
+## D-008 — Vega 7 performance preset, Community Center layout, AK-74 & FP/TP toggle
+
+To match `chudshot.com`'s overcast suburban parking lot look while staying locked at 60+ FPS on a
+Vega 7 iGPU:
+- `project.godot` uses FXAA (`screen_space_aa=1`, `msaa_3d=0`) and `main.gd :: _build_environment`
+  disables real-time SSAO and glow, replacing AO with baked low-poly contact-shadow slabs under
+  parked cars, dumpsters, and crates (`arena.gd`).
+- `player.gd` defaults to First-Person (`first_person = true`) with a gloved AK-74 viewmodel
+  attached to `camera`, and toggles to Third-Person over-the-shoulder via `V` (`toggle_view`).
+- `paintball.gd` supports `is_bullet = true` (450 m/s amber tracer streaks, 30-rd mag, 600 RPM,
+  bullet-hole chips + spark bursts) while keeping the `paintball` group and `struck` signal contract.
+- `sound.gd` adds a looping `ambient_street.wav` track with `[M]` SFX and `[B]` ambient toggles,
+  preserving `audio/local/` drop-in overrides.
+
+## D-009 — Bodycam realism, tactical movement, and human larper AI
+
+- **Diegetic Bodycam HUD (`hud.gd`, `player.gd`):** No crosshair, no concrete player health bar,
+  and no numeric ammo counter. Missing health drives a radial crimson vignette + wounded aim shake;
+  emptying the 30-rd magazine jams with a metallic `dry_fire` click until the player presses `R`.
+  End-of-round shows a centered modal with clickable **Try Again** and **Quit** buttons.
+- **Tactical movement (`player.gd`):** `C` crouch, `Z` prone, `Shift` sprint, `Shift+C` directional
+  combat roll, and `Shift+A`/`Shift+D` lateral combat rolls, all dynamically adjusting capsule height,
+  camera height/roll, and recoil/spread multipliers.
+- **Human "wannabe tactical larper" enemy (`enemy.gd`):** Human low-poly model (cap, sunglasses,
+  beard, casual sleeves, oversized tan plate carrier, cargo pants, AK rifle) emerging from the side
+  of the Community Center into a denser 10-car lot, with amateur tactical mistakes (14-rd fumble
+  reloads, panic spray on hit, occasional tacticool crouch-pause).
+
+## D-010 — Destructible cars, Ctrl+WASD roll, visual-cone multi-side AI & vocal cues
+
+- **Destructible vehicles (`destructible_car.gd`):** Every parked car has independent duck-typed
+  `PartHitbox` colliders on layer 1: translucent glass windows (shatter + free collider so bullets
+  and vision pass through the cabin), 4 tires (pop + deflate + drop/tilt car), and body panels
+  (metal ping, progressive scorch, hood pop-off, lightweight low-poly smoke).
+- **Controls (`player.gd`):** Combat roll moved to `Ctrl + WASD` so `Shift` is exclusively Sprint.
+- **Visual-cone AI & multi-side spawns (`enemy.gd`, `main.gd`):** Enemy spawns randomly from left,
+  right, or rear sides of the Community Center, patrols waypoints while visually scanning with a
+  ~124° forward FOV cone (no omniscience at spawn), and only engages on visual sighting or gunshot.
+- **Audio & Feedback (`gen_audio.py`, `hud.gd`):** Formant-synthesized vocal hit/death cues
+  (`tag_hit`, `enemy_down`) plus `glass_break`, `tire_pop`, `metal_hit`; HUD flashes `"KIRKED HIM"`
+  on wound and `"HE WAS KIRKED"` on kill.
+
+## D-011 — All 3 AK variants, Bodycam lens shader & free-aim deadzone
+
+- **AK Variants (`ak_variants.gd`, keys `1`/`2`/`3`):** Physically distinct Classic AK-74 (90° gas
+  block, slotted 2-chamber brake, bakelite mag, palm-swell handguard, stock lightening cuts),
+  Historical AK-47/AKM (45° gas block, slant brake, deeply curved steel mag, heavier 7.62mm damage),
+  and Modern Tactical AK-74M (black polymer, railed handguard, foregrip, glowing red-dot optic),
+  with optional `res://assets/models/weapons/<slug>.glb` drop-in overrides.
+- **Bodycam Package (`shaders/bodycam.gdshader`, `player.gd`, `hud.gd`):** Single-pass Vega 7–safe
+  fisheye/chromatic-aberration/grain/vignette lens shader (toggleable via `F`), live `● REC BODYCAM`
+  timestamp overlay, and first-person free-aim deadzone + organic weapon lag.
+- **Anatomical Low-Poly Upgrades (`lowpoly.gd`, `enemy.gd`, `destructible_car.gd`):** Added
+  `LowPoly.tapered_cylinder` for anatomically tapered human limbs and gun barrels, plus front
+  grilles and side mirrors on destructible cars.
+
 ## T-001 — Mouse capture warp kicks the camera
 
 On the first frame after `Input.mouse_mode = MOUSE_MODE_CAPTURED`, the OS delivers one huge

@@ -93,6 +93,20 @@ static func cylinder(radius: float, height: float, sides := SIDES) -> ArrayMesh:
 	return mesh
 
 
+static func tapered_cylinder(
+	r_top: float, r_bottom: float, height: float, sides := SIDES
+) -> ArrayMesh:
+	var key := "tcyl|%.4f|%.4f|%.4f|%d" % [r_top, r_bottom, height, sides]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	append_tapered_cylinder(surface, Vector3.ZERO, r_top, r_bottom, height, Color.WHITE, sides)
+	var mesh := surface.commit()
+	_mesh_cache[key] = mesh
+	return mesh
+
+
 static func sphere(radius: float, sides := 8, rings := 5) -> ArrayMesh:
 	var key := "sph|%.4f|%d|%d" % [radius, sides, rings]
 	if _mesh_cache.has(key):
@@ -164,6 +178,45 @@ static func append_box(
 			center,
 			color
 		)
+
+
+static func append_tapered_cylinder(
+	surface: SurfaceTool,
+	center: Vector3,
+	r_top: float,
+	r_bottom: float,
+	height: float,
+	color: Color,
+	sides := SIDES
+) -> void:
+	var half := height * 0.5
+	var top_ring: Array[Vector3] = []
+	var bot_ring: Array[Vector3] = []
+	for side in sides:
+		var theta := TAU * float(side) / float(sides)
+		var cx := cos(theta)
+		var cz := sin(theta)
+		top_ring.append(Vector3(cx * r_top, half, cz * r_top))
+		bot_ring.append(Vector3(cx * r_bottom, -half, cz * r_bottom))
+	for side in sides:
+		var next := (side + 1) % sides
+		_quad(
+			surface,
+			top_ring[side] + center,
+			top_ring[next] + center,
+			bot_ring[next] + center,
+			bot_ring[side] + center,
+			center,
+			color
+		)
+	var top := center + Vector3(0.0, half, 0.0)
+	for side in sides:
+		var next := (side + 1) % sides
+		_tri(surface, top, top_ring[side] + center, top_ring[next] + center, center, color)
+	var bottom := center - Vector3(0.0, half, 0.0)
+	for side in sides:
+		var next := (side + 1) % sides
+		_tri(surface, bottom, bot_ring[next] + center, bot_ring[side] + center, center, color)
 
 
 static func append_cylinder(

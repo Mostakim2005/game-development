@@ -1,7 +1,8 @@
 # Architecture
 
-Single-player FPS vertical slice in Godot 4.8, GDScript only. One main scene, one arena, one AI
-runner, one hitscan weapon, one round timer.
+Single-player first-/third-person tactical shooter vertical slice in Godot 4.8, GDScript only.
+One main scene, one suburban Community Center parking lot, one AI runner, an AK-74 variant with
+450 m/s tracer bullets, and a round timer.
 
 ## Why the shape is flat
 
@@ -21,12 +22,14 @@ Main (Node3D)                      scripts/main.gd      environment, wiring, rou
 │   ├── OmniLight3D (shop lamp)                         warm interior light
 │   ├── Label3D (PAINT SHACK)                           shop sign
 │   └── @StaticBody3D × N                               plain box/cylinder colliders
-├── HUD (CanvasLayer)              scripts/hud.gd       timer, best time, bars, hit marker, messages
+├── HUD (CanvasLayer)              scripts/hud.gd       timer, best time, bars, ammo, scope, hit marker
 ├── Sound (Node)                   scripts/sound.gd     8-voice pool over 6 cues
-├── Player (CharacterBody3D)       scripts/player.gd    movement, look, hitscan, view-model
-│   └── Head/Camera → Viewmodel    built in code        low-poly marker, muzzle flash
-└── Enemy (CharacterBody3D)        scripts/enemy.gd     perception, steering, shooting, loot drop
+├── Player (CharacterBody3D)       scripts/player.gd    third-person movement, scope, recoil, paintballs
+│   └── Head/Spring/Camera         scenes/player.tscn   SpringArm3D (world layer only) over the shoulder
+│   └── Rig                        built in code        low-poly figure, marker + scope, walk/jump/fall
+└── Enemy (CharacterBody3D)        scripts/enemy.gd     perception, steering, burst fire, loot drop
     └── Rig                        built in code        low-poly operative, marker, walk/fall
+Paintball (Node3D, transient)      scripts/paintball.gd swept-ray projectile, drop, falloff, headshots
 ```
 
 ## Rendering
@@ -43,10 +46,12 @@ The look is flat-shaded low-poly, all generated in `scripts/lowpoly.gd`:
 - Primitive caches are keyed by size, so repeated bunkers and trees reuse one mesh. `LowPoly` is a
   `RefCounted` with static caches; they survive the level and reset with the process.
 
-Lighting is a warm sun + cool fill + sky ambient, ACES tonemap, and SSAO tuned tight
-(`radius 0.85`, `intensity 1.8`) for contact shading at low-poly scale. The sky is a
-`ProceduralSkyMaterial` with cloud cover from a runtime `NoiseTexture2D` and a gradient ramp, so the
-clouds are generated, never shipped.
+Lighting is an overcast-warm suburban daylight rig (warm sun + cool fill + pale sky ambient,
+ACES tonemap, muted saturation). For Vega 7 iGPU performance, `project.godot` uses FXAA
+(`screen_space_aa=1`, `msaa_3d=0`) and `main.gd :: _build_environment` disables real-time SSAO
+and glow, relying instead on crisp directional shadows and baked dark ground contact-shadow slabs
+under parked cars, dumpsters, and crates (`arena.gd`). The sky is a `ProceduralSkyMaterial` with
+cloud cover from a runtime `NoiseTexture2D` and a gradient ramp.
 
 **Trap:** every generated box face must list its corners in winding order. `lowpoly.gd :: append_box`
 uses `[0,1,3,2]`, `[0,1,5,4]`, `[0,2,6,4]` and friends; the wrong order produces a twisted diagonal
@@ -57,7 +62,9 @@ face, which the lighting reads as a black shard. See `T-007`.
 - `player.fired(origin, direction)` → `main._on_player_fired` → `enemy.ai_hears(origin)`. This is the
   only information the enemy gets from the player's gun. Sound is a position, not a tracking beacon.
 - `player.health_changed` / `enemy.health_changed` → `hud.set_player_health` / `hud.set_enemy_health`.
-- `player.tagged` → `main._on_player_tagged` → hurt cue, UI tick and `hud.show_hit`.
+- `player.hit_confirmed(headshot)` → `main._on_hit_confirmed` → `hud.show_hit`. Fired when a
+  paintball actually lands, not when the trigger is pulled.
+- `player.ammo_changed` / `player.scoped_changed` → `hud.set_ammo` / `hud.set_scoped`.
 - `player.died` / `enemy.died` → `main._on_player_died` / `main._on_enemy_died` → stop clock, show result.
 - `enemy.died` also triggers `enemy.gd :: _drop_loot`, which spawns `loot.gd` areas into the arena.
   Loot is collected by body overlap, not by a pickup key: `loot.gd :: _on_body_entered` calls

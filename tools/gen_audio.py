@@ -134,34 +134,137 @@ def splat(
 
 
 def enemy_hit() -> list[float]:
-    """Paintball hit: fast wet splat with a short falling tone under it."""
-    return splat(duration=0.25, seed=21, tone_start=380.0, tone_end=120.0, decay=24.0, thump=0.2)
+    """Vocal pain grunt ('ugh!') synthesized via formant resonators (Chud Shot style)."""
+    return voice(
+        duration=0.28,
+        f_start=175.0,
+        f_end=115.0,
+        formants=[(620.0, 4.5, 1.0), (1250.0, 5.5, 0.7), (2500.0, 7.0, 0.35)],
+        breath=0.22,
+        seed=21,
+        curve=1.35,
+    )
 
 
 def enemy_down() -> list[float]:
-    """Tag-out: a heavier splat that sinks low and hangs for a moment."""
-    return splat(duration=0.9, seed=31, tone_start=190.0, tone_end=52.0, decay=5.5, thump=0.55)
+    """Longer falling vocal death groan ('oww—uhh') synthesized via formant resonators."""
+    return voice(
+        duration=0.85,
+        f_start=210.0,
+        f_end=78.0,
+        formants=[(540.0, 4.0, 1.1), (1050.0, 5.0, 0.75), (2300.0, 7.0, 0.3)],
+        breath=0.28,
+        seed=31,
+        curve=1.2,
+    )
+
+
+def glass_break() -> list[float]:
+    """Car window shatter: bright crystalline tinkles over a sharp burst."""
+    rng = random.Random(51)
+    length = int(0.42 * RATE)
+    raw = [rng.uniform(-1.0, 1.0) for _ in range(length)]
+    low = lowpass(raw, 2200.0)
+    bright = [a - b for a, b in zip(raw, low)]
+    tinkles = [
+        (rng.uniform(0.01, 0.24), rng.uniform(3200.0, 6800.0), rng.uniform(0.18, 0.4))
+        for _ in range(9)
+    ]
+    out: list[float] = []
+    for index in range(length):
+        t = index / RATE
+        burst = bright[index] * math.exp(-t * 24.0) * 1.15
+        ring = 0.0
+        for start, freq, amp in tinkles:
+            if t >= start:
+                dt = t - start
+                ring += math.sin(2.0 * math.pi * freq * dt) * math.exp(-dt * 42.0) * amp
+        out.append(burst + ring)
+    return lowpass(out, 12000.0)
+
+
+def tire_pop() -> list[float]:
+    """Popped tire: sharp rubber bang followed by a brief air hiss."""
+    rng = random.Random(63)
+    length = int(0.38 * RATE)
+    raw = [rng.uniform(-1.0, 1.0) for _ in range(length)]
+    low = lowpass(raw, 650.0)
+    high = [a - b for a, b in zip(raw, low)]
+    out: list[float] = []
+    for index in range(length):
+        t = index / RATE
+        bang = (low[index] * 1.4 + high[index] * 0.7) * math.exp(-t * 55.0)
+        hiss = high[index] * math.exp(-t * 8.5) * 0.42 * min(1.0, t * 40.0)
+        out.append(bang + hiss)
+    return lowpass(out, 9500.0)
+
+
+def metal_hit() -> list[float]:
+    """Metallic car-body ricochet ping."""
+    rng = random.Random(77)
+    length = int(0.18 * RATE)
+    out: list[float] = []
+    for index in range(length):
+        t = index / RATE
+        ping = (
+            math.sin(2.0 * math.pi * 1480.0 * t) * 0.55
+            + math.sin(2.0 * math.pi * 2340.0 * t) * 0.35
+            + rng.uniform(-1.0, 1.0) * 0.65 * math.exp(-t * 65.0)
+        ) * math.exp(-t * 28.0)
+        out.append(ping)
+    return lowpass(out, 10000.0)
 
 
 def tag_shot() -> list[float]:
-    """Paintball marker: a short air pop, not a firearm crack."""
-    random.seed(7)
-    length = int(0.18 * RATE)
+    """AK-74 5.45mm rifle crack: sharp supersonic transient, bolt clack, and punchy low body."""
+    rng = random.Random(7)
+    length = int(0.24 * RATE)
+    raw = [rng.uniform(-1.0, 1.0) for _ in range(length)]
+    low_noise = lowpass(raw, 900.0)
+    high_noise = [a - b for a, b in zip(raw, low_noise)]
+
     out: list[float] = []
     phase_body = 0.0
     phase_thump = 0.0
     for index in range(length):
         t = index / RATE
-        pop = random.uniform(-1.0, 1.0) * math.exp(-t * 115.0)
+        crack = high_noise[index] * math.exp(-t * 48.0) * 1.45
+        blast = low_noise[index] * math.exp(-t * 24.0) * 1.15
+        bolt = high_noise[index] * math.exp(-((t - 0.045) * 95.0) ** 2) * 0.35
 
-        phase_body += 2.0 * math.pi * (120.0 + 160.0 * math.exp(-t * 40.0)) / RATE
-        body = math.sin(phase_body) * math.exp(-t * 34.0)
+        phase_body += 2.0 * math.pi * (165.0 + 240.0 * math.exp(-t * 55.0)) / RATE
+        body = math.sin(phase_body) * math.exp(-t * 38.0) * 0.65
 
-        phase_thump += 2.0 * math.pi * 72.0 / RATE
-        thump = math.sin(phase_thump) * math.exp(-t * 20.0)
+        phase_thump += 2.0 * math.pi * 68.0 / RATE
+        thump = math.sin(phase_thump) * math.exp(-t * 22.0) * 0.55
 
-        out.append(pop * 0.95 + body * 0.55 + thump * 0.5)
-    return lowpass(out, 7200.0)
+        out.append(crack + blast + bolt + body + thump)
+    return lowpass(out, 11500.0)
+
+
+def ambient_street() -> list[float]:
+    """Subtle 4-second looping suburban street breeze and distant hum."""
+    rng = random.Random(42)
+    duration = 4.0
+    length = int(duration * RATE)
+    raw = [rng.uniform(-1.0, 1.0) for _ in range(length)]
+    breeze = lowpass(raw, 340.0)
+    air = lowpass(raw, 1400.0)
+
+    out: list[float] = []
+    for index in range(length):
+        t = index / RATE
+        # Slow periodic modulation so the loop wraps cleanly.
+        swell = 0.75 + 0.25 * math.sin(2.0 * math.pi * t / duration)
+        hum = math.sin(2.0 * math.pi * 55.0 * t) * 0.08 + math.sin(2.0 * math.pi * 110.0 * t) * 0.03
+        out.append((breeze[index] * 0.85 * swell + air[index] * 0.12 + hum) * 0.45)
+
+    # Crossfade the last 0.25 s into the start for a click-free loop.
+    fade = int(0.25 * RATE)
+    for i in range(fade):
+        w = i / fade
+        out[i] = out[i] * w + out[length - fade + i] * (1.0 - w)
+    return out[:-fade]
 
 
 def hit_marker() -> list[float]:
@@ -205,6 +308,25 @@ def player_hurt() -> list[float]:
     return lowpass(out, 1800.0)
 
 
+def dry_fire() -> list[float]:
+    """Crisp metallic AK hammer click / jam rattle when firing on an empty mag."""
+    rng = random.Random(19)
+    length = int(0.085 * RATE)
+    raw = [rng.uniform(-1.0, 1.0) for _ in range(length)]
+    low = lowpass(raw, 1100.0)
+    high = [a - b for a, b in zip(raw, low)]
+    out: list[float] = []
+    phase = 0.0
+    for index in range(length):
+        t = index / RATE
+        phase += 2.0 * math.pi * 2400.0 / RATE
+        click = high[index] * math.exp(-t * 140.0) * 1.4
+        ping = math.sin(phase) * math.exp(-t * 95.0) * 0.45
+        clack = low[index] * math.exp(-((t - 0.025) * 110.0) ** 2) * 0.5
+        out.append(click + ping + clack)
+    return lowpass(out, 9500.0)
+
+
 def write(name: str, samples: list[float]) -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
     peak = max(1e-9, max(abs(s) for s in samples))
@@ -230,6 +352,11 @@ def main() -> None:
     write("enemy_down.wav", enemy_down())
     write("footstep.wav", footstep())
     write("player_hurt.wav", player_hurt())
+    write("ambient_street.wav", ambient_street())
+    write("dry_fire.wav", dry_fire())
+    write("glass_break.wav", glass_break())
+    write("tire_pop.wav", tire_pop())
+    write("metal_hit.wav", metal_hit())
     print("done")
 
 

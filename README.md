@@ -1,7 +1,7 @@
 # Arena Tag
 
-Single-player FPS vertical slice in **Godot 4.8** (GDScript). Clear an asphalt paintball field, tag the
-runner, beat your time.
+Single-player third-person shooter vertical slice in **Godot 4.8** (GDScript). Clear an asphalt
+paintball field, tag the runner, beat your time.
 
 Started from a technical teardown of [chudshot.com](https://chudshot.com/) — see
 `docs/REFERENCE_CHUDSHOT.md` for what that game does under the hood, and `docs/ENGINE_DECISION.md`
@@ -9,8 +9,12 @@ for why this repo is Godot instead of Unity, Unreal, Bevy or a browser engine.
 
 ## Status
 
-Playable slice. Movement, sprint, jump, hitscan tagging, tracer, AI runner with perception delay and
-cover-aware steering, loot drops on a tag, round timer, persisted best time, restart. The art is
+Playable slice. Third-person over-the-shoulder camera with a hold-to-scope sight (RMB: zoom,
+tight spread, slow move), travelling paintballs at 125 m/s with drop and distance falloff — no
+hitscan — plus recoil climb, spread bloom while firing, a 20-round magazine and `R` reload.
+Jumping has coyote time, a landing buffer, variable height and a landing dip. Movement sprint,
+jump, AI runner with perception delay, burst fire with target leading, cover-aware steering and a
+patrol/search sweep, loot drops on a tag, round timer, persisted best time, restart. The art is
 **flat-shaded low-poly** — the field, shop, arcade deck, bunkers, trees, held marker and the masked
 operative are all generated from faceted boxes, cylinders and spheres at load time, with no imported
 meshes or textures (see `docs/ARCHITECTURE.md`).
@@ -33,10 +37,12 @@ ecosystem registry. No other dependency, no .NET SDK.
 | WASD | Move |
 | Shift | Sprint |
 | Space | Jump |
-| Left mouse | Tag (hitscan) |
+| Left mouse | Tag (travelling paintball) |
+| Right mouse (hold) | Scope / aim down sights |
+| R | Reload |
 | Walk over a drop | Collect loot (weapon or medkit, heals) |
 | Esc | Release mouse |
-| R | Restart |
+| Enter | Restart |
 
 The cursor is never captured at boot: the first click grabs it, so alt-tabbing and probe runs cannot
 trap the desktop pointer. The clock starts on your first movement, not on load.
@@ -73,16 +79,18 @@ godot --headless --path . --import
 # gameplay assertions, no GPU, ~2 s, exit code 0/1
 godot --headless --path . --script res://tests/smoke_test.gd
 
-# render three real frames (player view, wide, operative close-up), needs a GPU
+# render real frames (scope, third-person, wide, close-up), needs a GPU
 godot --path . --script res://tests/render_probe.gd
 ```
 
 The smoke test boots the real main scene and asserts: both actors spawn, the player lands on the
-floor, the enemy pathfinds toward the player and stays grounded, damage applies both ways, a hitscan
-shot connects, and the enemy dies at zero health.
+floor, the enemy pathfinds toward the player and stays grounded, damage applies both ways, a fired
+paintball travels and connects, firing spends one round, loot heals on pickup, reload refills the
+magazine, and the enemy dies at zero health.
 
-The render probe writes `.ci-logs/render_probe.png` (first-person), `render_probe_wide.png` (whole
-lot) and `render_probe_close.png` (the runner, framed for judging the figure). It also releases the
+The render probe writes `.ci-logs/render_probe_scope.png` (through the scope),
+`render_probe.png` (third-person), `render_probe_wide.png` (whole field) and
+`render_probe_close.png` (the player figure, framed for judging the model). It also releases the
 mouse so it cannot grab your cursor.
 
 ## Layout
@@ -90,7 +98,7 @@ mouse so it cannot grab your cursor.
 ```
 project.godot          hand-maintained, reviewable text; input map lives in code
 scenes/                main.tscn, player.tscn, enemy.tscn (hand-written, no editor round-trip)
-scripts/               input_setup, lowpoly, arena, player, enemy, loot, hud, sound, main
+scripts/               input_setup, lowpoly, arena, player, enemy, paintball, loot, hud, sound, main
 audio/                 original synthesised wav cues
 tools/                 gen_audio.py (regenerates audio/), import_local_audio.py (clip prep)
 tests/                 smoke_test.gd, render_probe.gd, audio_sources.gd
