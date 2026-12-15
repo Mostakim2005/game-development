@@ -43,6 +43,7 @@ var _silent := false
 func _ready() -> void:
 	# Headless runs have no mixer worth feeding and leave playbacks alive at exit.
 	_silent = DisplayServer.get_name() == "headless"
+	add_to_group("sfx")
 	for cue in FALLBACK_FILES:
 		_streams[cue] = _load_cue(cue)
 	for index in VOICES:

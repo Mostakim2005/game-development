@@ -1,6 +1,6 @@
 # Arena Tag
 
-Single-player FPS vertical slice in **Godot 4.8** (GDScript). Clear a walled parking lot, tag the
+Single-player FPS vertical slice in **Godot 4.8** (GDScript). Clear an asphalt paintball field, tag the
 runner, beat your time.
 
 Started from a technical teardown of [chudshot.com](https://chudshot.com/) — see
@@ -10,8 +10,9 @@ for why this repo is Godot instead of Unity, Unreal, Bevy or a browser engine.
 ## Status
 
 Playable slice. Movement, sprint, jump, hitscan tagging, tracer, AI runner with perception delay and
-cover-aware steering, round timer, restart. The art is a **procedural brick style** — every wall,
-crate, stud and the minifig enemy is generated from rounded boxes at load time, with no imported
+cover-aware steering, loot drops on a tag, round timer, persisted best time, restart. The art is
+**flat-shaded low-poly** — the field, shop, arcade deck, bunkers, trees, held marker and the masked
+operative are all generated from faceted boxes, cylinders and spheres at load time, with no imported
 meshes or textures (see `docs/ARCHITECTURE.md`).
 
 ## Run
@@ -33,6 +34,7 @@ ecosystem registry. No other dependency, no .NET SDK.
 | Shift | Sprint |
 | Space | Jump |
 | Left mouse | Tag (hitscan) |
+| Walk over a drop | Collect loot (weapon or medkit, heals) |
 | Esc | Release mouse |
 | R | Restart |
 
@@ -42,10 +44,10 @@ trap the desktop pointer. The clock starts on your first movement, not on load.
 ### Audio
 
 Every sound that ships in `audio/` is **synthesised from scratch** by `tools/gen_audio.py` (Python
-stdlib, no samples): `tag_shot`, `tag_hit` (enemy yelp), `hit_marker`, `enemy_down` (death groan),
-`footstep`, `player_hurt`. The two enemy vocalisations are formant synthesis — a glottal pulse train
-through three resonators — not sine beeps. Nothing is copied from another game, so the repo is safe
-to publish and to ship.
+stdlib, no samples): `tag_shot`, `tag_hit`, `hit_marker`, `enemy_down`, `footstep`, `player_hurt`.
+The hit and tag-out cues are paint splats — a high-passed noise crack over a wet low body, a falling
+tone and a thud — and the shot is a marker pop, not a firearm. Nothing is copied from another game,
+so the repo is safe to publish and to ship.
 
 ```powershell
 python tools/gen_audio.py                  # regenerate all cues
@@ -71,7 +73,7 @@ godot --headless --path . --import
 # gameplay assertions, no GPU, ~2 s, exit code 0/1
 godot --headless --path . --script res://tests/smoke_test.gd
 
-# render three real frames (player view, wide, minifig close-up), needs a GPU
+# render three real frames (player view, wide, operative close-up), needs a GPU
 godot --path . --script res://tests/render_probe.gd
 ```
 
@@ -88,15 +90,16 @@ mouse so it cannot grab your cursor.
 ```
 project.godot          hand-maintained, reviewable text; input map lives in code
 scenes/                main.tscn, player.tscn, enemy.tscn (hand-written, no editor round-trip)
-scripts/               input_setup, brick, arena, player, enemy, hud, sound, main
+scripts/               input_setup, lowpoly, arena, player, enemy, loot, hud, sound, main
 audio/                 original synthesised wav cues
 tools/                 gen_audio.py (regenerates audio/), import_local_audio.py (clip prep)
 tests/                 smoke_test.gd, render_probe.gd, audio_sources.gd
 docs/                  reference teardown, engine decision, architecture, decisions and traps
 ```
 
-`scripts/brick.gd` is the whole art kit: rounded-box mesh generator, stud and drum meshes, and the
-plastic materials. `scripts/arena.gd` composes the level out of it.
+`scripts/lowpoly.gd` is the whole art kit: faceted box, cylinder and sphere generators, the
+vertex-colour and paint materials, and the additive beam used by loot. `scripts/arena.gd` composes
+the field out of it. `scripts/loot.gd` is the pickup: beam, ground ring, bob/spin, heal on touch.
 
 ## Docs
 

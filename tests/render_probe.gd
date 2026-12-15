@@ -28,6 +28,7 @@ func _process(_delta: float) -> bool:
 		_main.enemy.global_position = Vector3(-1.0, 0.0, 4.0)
 	if _frames == 46:
 		_save("render_probe.png")
+		_main.player._viewmodel.visible = false
 		var camera := Camera3D.new()
 		camera.fov = 62.0
 		camera.far = 320.0

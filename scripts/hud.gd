@@ -3,11 +3,14 @@ extends CanvasLayer
 ## accessible to screen readers with no extra work.
 
 var _timer: Label
+var _best: Label
 var _health_bar: ProgressBar
 var _health_label: Label
 var _enemy_bar: ProgressBar
 var _message: Label
 var _hint: Label
+var _hit_marker: Label
+var _hit_tween: Tween
 
 
 func _ready() -> void:
@@ -26,12 +29,25 @@ func _build_crosshair() -> void:
 	_anchor(crosshair, Vector2(0.5, 0.5), Vector2(-24, -24), Vector2(24, 24))
 	add_child(crosshair)
 
+	# Four diagonal ticks would be four nodes; one glyph reads the same and is one node.
+	_hit_marker = _label("✕", 40, Color(1.0, 0.62, 0.28))
+	_hit_marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hit_marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hit_marker.modulate.a = 0.0
+	_anchor(_hit_marker, Vector2(0.5, 0.5), Vector2(-32, -34), Vector2(32, 34))
+	add_child(_hit_marker)
+
 
 func _build_timer() -> void:
 	_timer = _label("0.00", 26, Color(0.99, 0.99, 0.97))
 	_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_anchor(_timer, Vector2(0.5, 0.0), Vector2(-100, 18), Vector2(100, 52))
 	add_child(_timer)
+
+	_best = _label("BEST  --.--", 16, Color(0.86, 0.92, 0.96))
+	_best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_anchor(_best, Vector2(0.5, 0.0), Vector2(-120, 66), Vector2(120, 88))
+	add_child(_best)
 
 
 func _build_enemy_bar() -> void:
@@ -66,12 +82,25 @@ func _build_message() -> void:
 
 	_hint = _label("Click to grab the mouse  ·  WASD move  ·  Space jump  ·  Shift sprint  ·  LMB tag", 14, Color(0.86, 0.89, 0.85))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_anchor(_hint, Vector2(0.5, 1.0), Vector2(-400, -34), Vector2(400, -12))
+	_anchor(_hint, Vector2(0.5, 1.0), Vector2(-500, -34), Vector2(500, -12))
 	add_child(_hint)
 
 
 func set_time(seconds: float) -> void:
 	_timer.text = "%0.2f" % seconds
+
+
+func set_best(seconds: float) -> void:
+	_best.text = "BEST  --.--" if seconds <= 0.0 else "BEST  %0.2f" % seconds
+
+
+## Flash the hit marker. Called on every tag that lands.
+func show_hit() -> void:
+	if _hit_tween != null and _hit_tween.is_valid():
+		_hit_tween.kill()
+	_hit_marker.modulate.a = 1.0
+	_hit_tween = create_tween()
+	_hit_tween.tween_property(_hit_marker, "modulate:a", 0.0, 0.22)
 
 
 func set_player_health(current: int, maximum: int) -> void:

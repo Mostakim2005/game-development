@@ -1,39 +1,40 @@
 extends Node3D
-## Brick-built arena: every wall, crate and pillar is a rounded ABS brick.
+## Low-poly paintball field: an asphalt lot fenced in plywood, with a shop at the north
+## end, an arcade deck along the east side, inflatable bunkers to play around, and a tree
+## line outside the fence so the diorama has depth.
 ##
-## All static geometry merges into a single vertex-coloured mesh (one draw call) and every
-## stud in the level lives in one MultiMesh (a second draw call), so the detail is free.
-## Collision stays as plain boxes and cylinders, which is what the AI and hitscan trace
-## against; the bricks themselves are decoration.
+## Every static surface merges into one vertex-coloured mesh (a single draw call), and all
+## of it is generated from flat-shaded boxes, drums and spheres. Collision stays as plain
+## boxes and cylinders, which is what the AI and hitscan trace against.
 
-const Brick := preload("res://scripts/brick.gd")
+const LowPoly := preload("res://scripts/lowpoly.gd")
 
 const LOT := Vector2(44.0, 34.0)
-const LOT_TOP := 0.0
-const WALL_HEIGHT := 4.5
-const COURSE := 0.5
-const SEAM := 0.02
-const BEVEL := 0.045
+const FENCE_HEIGHT := 1.5
 
-# Warm tan baseplate under light grey walls: the warm/cool split is what stops the lot
-# reading as one flat grey sheet, and it is the classic construction-set pairing.
-const COLOR_BASE := Color("b09b73")
-const COLOR_PAINT := Color("f3eee0")
-const COLOR_TILE := Color("8a7a5f")
-const COLOR_GRAY := Color("bcc1c3")
-const COLOR_DARK := Color("3d434a")
-const COLOR_TABLE := Color("454e55")
-const COLOR_YELLOW := Color("f0c024")
-const COLOR_RED := Color("b8322a")
-const COLOR_BLUE := Color("2a4f9e")
-const COLOR_GREEN := Color("2f7d4a")
-const COLOR_TEAL := Color("2f6f6a")
+const COLOR_GRASS := Color("5f7d46")
+const COLOR_ASPHALT := Color("565e66")
+const COLOR_ASPHALT_LIGHT := Color("646d76")
+const COLOR_PAINT := Color("efece2")
+const COLOR_PLY := Color("c3a06a")
+const COLOR_PLY_DARK := Color("a4834f")
+const COLOR_DARK := Color("343a41")
+const COLOR_SHOP := Color("d8cdb8")
+const COLOR_SHOP_DARK := Color("b6a88d")
+const COLOR_ROOF := Color("8c4436")
+const COLOR_GLASS := Color("2e5f6b")
+const COLOR_YELLOW := Color("f2c230")
+const COLOR_RED := Color("c8473c")
+const COLOR_BLUE := Color("3f7bd0")
 const COLOR_ORANGE := Color("e8832a")
-const COLOR_WHITE := Color("e9eae4")
+const COLOR_TEAL := Color("2f8f88")
+const COLOR_LEAF_A := Color("4f8a3f")
+const COLOR_LEAF_B := Color("3a6b33")
+const COLOR_TRUNK := Color("7a5a3c")
+const COLOR_CAB := Color("2a2f36")
+const COLOR_SCREEN := Color("4fe3d2")
 
-var _parts: Array = []
-var _studs: Array = []
-var _drums: Array = []
+var _surface: SurfaceTool
 
 
 func _ready() -> void:
@@ -41,185 +42,281 @@ func _ready() -> void:
 
 
 func build() -> void:
+	_surface = SurfaceTool.new()
+	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_ground()
 	_perimeter()
-	_cover()
+	_shop()
+	_deck()
+	_bunkers()
+	_drone_paint()
 	_props()
+	_treeline()
 	_flush()
 
 
 # --- level -----------------------------------------------------------------
 
 func _ground() -> void:
-	# A big table under the lot, so the model never floats in a void.
-	_brick(Vector3(0.0, -1.5, 0.0), Vector3(180.0, 1.0, 180.0), COLOR_TABLE, 0.0)
+	# Grass field runs past the fog distance, so the world never ends on a hard edge.
+	_slab(Vector3(0.0, -0.65, 0.0), Vector3(2600.0, 1.0, 2600.0), COLOR_GRASS)
 	_collider(Vector3(0.0, -0.5, 0.0), Vector3(LOT.x, 1.0, LOT.y))
-	_brick(Vector3(0.0, -0.5, 0.0), Vector3(LOT.x, 1.0, LOT.y), COLOR_BASE, 0.0)
-	# Baseplate studs, every other pitch: full-density studs shimmer at 1.5 m eye height.
-	_stud_grid(Vector3.ZERO, LOT, LOT_TOP, COLOR_BASE.darkened(0.03), 2)
+	_slab(Vector3(0.0, -0.5, 0.0), Vector3(LOT.x, 1.0, LOT.y), COLOR_ASPHALT)
 
-	# Parking bays, as smooth tiles flush with the stud tops.
-	for index in 5:
-		var x := -13.0 + index * 3.4
-		_brick(Vector3(x, 0.035, 9.0), Vector3(0.34, 0.07, 5.4), COLOR_PAINT)
-	_brick(Vector3(0.0, 0.035, 9.0), Vector3(15.2, 0.07, 0.34), COLOR_PAINT)
+	# Painted boundary, inset from the fence the way a real field is striped.
+	var hx := LOT.x * 0.5 - 1.9
+	var hz := LOT.y * 0.5 - 1.9
+	_slab(Vector3(0.0, 0.03, -hz), Vector3(hx * 2.0, 0.04, 0.22), COLOR_PAINT)
+	_slab(Vector3(0.0, 0.03, hz), Vector3(hx * 2.0, 0.04, 0.22), COLOR_PAINT)
+	_slab(Vector3(-hx, 0.03, 0.0), Vector3(0.22, 0.04, hz * 2.0), COLOR_PAINT)
+	_slab(Vector3(hx, 0.03, 0.0), Vector3(0.22, 0.04, hz * 2.0), COLOR_PAINT)
 
-	# Service lane down the middle, darker tiles.
-	_brick(Vector3(0.0, 0.03, -1.0), Vector3(LOT.x - 1.0, 0.06, 4.0), COLOR_TILE)
+	# Centre circle, painted as a white disc with an asphalt disc on top of it.
+	_drum(Vector3(0.0, 0.03, 0.0), 4.7, 0.03, COLOR_PAINT, 28)
+	_drum(Vector3(0.0, 0.05, 0.0), 4.35, 0.03, COLOR_ASPHALT_LIGHT, 28)
+
+	# Halfway line and two spawn boxes.
+	_slab(Vector3(0.0, 0.03, 0.0), Vector3(0.22, 0.04, 8.0), COLOR_PAINT)
+	_slab(Vector3(0.0, 0.03, 9.6), Vector3(9.0, 0.04, 0.22), COLOR_PAINT)
+	_slab(Vector3(0.0, 0.03, -9.6), Vector3(9.0, 0.04, 0.22), COLOR_PAINT)
 
 
 func _perimeter() -> void:
-	var half_x := LOT.x * 0.5
-	var half_z := LOT.y * 0.5
-	_wall(Vector3(0.0, WALL_HEIGHT * 0.5, -half_z), Vector3(LOT.x, WALL_HEIGHT, 0.6), COLOR_GRAY, COLOR_BLUE)
-	_wall(Vector3(0.0, WALL_HEIGHT * 0.5, half_z), Vector3(LOT.x, WALL_HEIGHT, 0.6), COLOR_GRAY, COLOR_RED)
-	_wall(Vector3(-half_x, WALL_HEIGHT * 0.5, 0.0), Vector3(0.6, WALL_HEIGHT, LOT.y), COLOR_GRAY, COLOR_YELLOW)
-	_wall(Vector3(half_x, WALL_HEIGHT * 0.5, 0.0), Vector3(0.6, WALL_HEIGHT, LOT.y), COLOR_GRAY, COLOR_GREEN)
+	var hx := LOT.x * 0.5
+	var hz := LOT.y * 0.5
+	_fence_run(Vector3(0.0, 0.0, -hz), LOT.x, true)
+	_fence_run(Vector3(0.0, 0.0, hz), LOT.x, true)
+	_fence_run(Vector3(-hx, 0.0, 0.0), LOT.y, false)
+	_fence_run(Vector3(hx, 0.0, 0.0), LOT.y, false)
 
 
-func _cover() -> void:
-	# Low barrier splitting the lot, with a gap to run through.
-	_wall(Vector3(-9.0, 0.7, 3.0), Vector3(12.0, 1.4, 0.72), COLOR_GRAY, COLOR_YELLOW)
-	_wall(Vector3(9.5, 0.7, 3.0), Vector3(7.0, 1.4, 0.72), COLOR_GRAY, COLOR_YELLOW)
+## Plywood panel with posts and a capped rail. Low enough that the tree line shows over it.
+func _fence_run(origin: Vector3, length: float, horizontal: bool) -> void:
+	var panel := Vector3(length, FENCE_HEIGHT, 0.16) if horizontal else Vector3(0.16, FENCE_HEIGHT, length)
+	_collider(origin + Vector3(0.0, FENCE_HEIGHT * 0.5, 0.0), panel)
+	_slab(origin + Vector3(0.0, FENCE_HEIGHT * 0.5, 0.0), panel, COLOR_PLY)
 
-	_container(Vector3(-13.0, 1.6, -9.5), Vector3(9.0, 3.2, 3.4))
+	var cap := Vector3(length + 0.1, 0.12, 0.32) if horizontal else Vector3(0.32, 0.12, length + 0.1)
+	_slab(origin + Vector3(0.0, FENCE_HEIGHT + 0.06, 0.0), cap, COLOR_PLY_DARK)
 
-	for spot in [Vector2(8.0, -6.0), Vector2(-2.0, -6.0), Vector2(8.0, -13.0), Vector2(-2.0, -13.0)]:
-		_round_stack(Vector3(spot.x, 0.0, spot.y), 0.5, WALL_HEIGHT, COLOR_GRAY, COLOR_YELLOW)
+	var count := maxi(2, int(round(length / 4.0)))
+	for index in count + 1:
+		var along := (float(index) / float(count) - 0.5) * length
+		var at := origin + (Vector3(along, 0.0, 0.0) if horizontal else Vector3(0.0, 0.0, along))
+		_slab(at + Vector3(0.0, FENCE_HEIGHT * 0.5, 0.0), Vector3(0.22, FENCE_HEIGHT + 0.16, 0.22), COLOR_PLY_DARK)
 
-	# Crate stacks.
-	_crate(Vector3(14.0, 0.72, 4.0), Vector2(1.6, 1.6), 1.44, COLOR_YELLOW)
-	_crate(Vector3(14.0, 2.16, 4.0), Vector2(1.6, 1.6), 1.44, COLOR_RED)
-	_crate(Vector3(16.2, 0.5, 4.4), Vector2(1.6, 1.6), 1.0, COLOR_BLUE)
-	_crate(Vector3(-17.0, 0.72, 7.0), Vector2(1.6, 1.6), 1.44, COLOR_RED)
-	_crate(Vector3(4.0, 0.72, 11.0), Vector2(1.6, 1.6), 1.44, COLOR_GREEN)
 
-	# Brick barrier by the south wall.
-	_wall(Vector3(6.0, 0.5, 14.0), Vector3(6.0, 1.0, 0.8), COLOR_ORANGE, COLOR_WHITE)
+## Open-fronted shop at the north end: counter, shelves, roof and a warm interior light.
+func _shop() -> void:
+	_slab(Vector3(-9.0, 0.06, -13.7), Vector3(11.6, 0.12, 5.6), COLOR_SHOP_DARK)
+	_collider(Vector3(-9.0, 1.7, -16.6), Vector3(12.0, 3.4, 0.3))
+	_collider(Vector3(-15.0, 1.7, -13.7), Vector3(0.3, 3.4, 5.9))
+	_collider(Vector3(-3.0, 1.7, -13.7), Vector3(0.3, 3.4, 5.9))
+	_slab(Vector3(-9.0, 1.7, -16.6), Vector3(12.0, 3.4, 0.3), COLOR_SHOP)
+	_slab(Vector3(-15.0, 1.7, -13.7), Vector3(0.3, 3.4, 5.9), COLOR_SHOP)
+	_slab(Vector3(-3.0, 1.7, -13.7), Vector3(0.3, 3.4, 5.9), COLOR_SHOP)
+	_slab(Vector3(-9.0, 3.5, -13.7), Vector3(12.6, 0.3, 6.5), COLOR_ROOF)
+	_slab(Vector3(-9.0, 3.9, -13.7), Vector3(12.9, 0.12, 6.8), COLOR_ROOF.lightened(0.12))
+
+	# Front beam and pillars, so the open side still reads as a building.
+	_slab(Vector3(-9.0, 3.05, -11.0), Vector3(12.0, 0.6, 0.3), COLOR_SHOP_DARK)
+	_slab(Vector3(-15.0, 1.5, -11.0), Vector3(0.36, 3.0, 0.36), COLOR_SHOP)
+	_slab(Vector3(-3.0, 1.5, -11.0), Vector3(0.36, 3.0, 0.36), COLOR_SHOP)
+
+	# Counter with a register, and shelves of paint on the back wall.
+	_collider(Vector3(-9.5, 0.62, -12.3), Vector3(6.0, 1.12, 0.7))
+	_slab(Vector3(-9.5, 0.62, -12.3), Vector3(6.0, 1.12, 0.7), COLOR_SHOP_DARK)
+	_slab(Vector3(-9.5, 1.24, -12.3), Vector3(6.3, 0.12, 0.9), COLOR_PAINT.darkened(0.06))
+	_slab(Vector3(-7.2, 1.5, -12.3), Vector3(0.6, 0.4, 0.5), COLOR_DARK)
+	_slab(Vector3(-7.2, 1.7, -12.3), Vector3(0.5, 0.06, 0.4), COLOR_SCREEN)
+
+	for shelf in 3:
+		var y := 0.9 + float(shelf) * 0.5
+		_slab(Vector3(-9.5, y, -16.3), Vector3(6.4, 0.1, 0.45), COLOR_SHOP_DARK)
+		for column in 6:
+			var x := -12.2 + float(column) * 1.1
+			var tint: Color = [COLOR_RED, COLOR_YELLOW, COLOR_BLUE, COLOR_TEAL, COLOR_ORANGE][column % 5]
+			_slab(Vector3(x, y + 0.18, -16.3), Vector3(0.5, 0.26, 0.34), tint)
+
+	# Back-of-shop light: no shadows, so it only warms the interior.
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(-9.0, 2.7, -14.2)
+	lamp.light_color = Color("ffd9a0")
+	lamp.light_energy = 0.9
+	lamp.omni_range = 6.5
+	lamp.shadow_enabled = false
+	add_child(lamp)
+
+	_slab(Vector3(-9.0, 2.5, -10.8), Vector3(5.8, 1.1, 0.1), COLOR_DARK)
+
+	var sign_board := Label3D.new()
+	sign_board.text = "PAINT SHACK"
+	sign_board.font_size = 128
+	sign_board.outline_size = 26
+	sign_board.modulate = Color("f2c230")
+	sign_board.outline_modulate = Color(0.12, 0.1, 0.08, 0.95)
+	sign_board.position = Vector3(-9.0, 2.5, -10.73)
+	sign_board.pixel_size = 0.005
+	add_child(sign_board)
+
+
+## Raised arcade deck on the east side, with steps, a rail and three cabinets.
+func _deck() -> void:
+	_collider(Vector3(18.0, 0.22, 2.0), Vector3(6.0, 0.45, 12.0))
+	_slab(Vector3(18.0, 0.22, 2.0), Vector3(6.0, 0.45, 12.0), COLOR_ASPHALT_LIGHT)
+	_slab(Vector3(18.0, 0.47, 2.0), Vector3(6.0, 0.06, 12.0), COLOR_PLY)
+
+	# Two steps down to the lot on the west side.
+	_collider(Vector3(14.75, 0.15, 2.0), Vector3(0.6, 0.3, 12.0))
+	_slab(Vector3(14.75, 0.15, 2.0), Vector3(0.6, 0.3, 12.0), COLOR_PLY_DARK)
+	_collider(Vector3(14.2, 0.07, 2.0), Vector3(0.5, 0.14, 12.0))
+	_slab(Vector3(14.2, 0.07, 2.0), Vector3(0.5, 0.14, 12.0), COLOR_PLY)
+
+	# Rail along the deck edge, with a gap for the steps at z 8..12 is not needed:
+	# the whole west edge is the approach, so the rail runs on the north and south ends.
+	for z in [-3.9, 7.9]:
+		_slab(Vector3(18.0, 0.95, z), Vector3(6.0, 0.1, 0.12), COLOR_PLY_DARK)
+		for x in [15.1, 18.0, 20.9]:
+			_slab(Vector3(x, 0.72, z), Vector3(0.14, 0.5, 0.14), COLOR_PLY_DARK)
+
+	for index in 3:
+		var z := -1.6 + float(index) * 3.2
+		_slab(Vector3(20.2, 1.3, z), Vector3(0.95, 1.7, 0.8), COLOR_CAB)
+		_slab(Vector3(20.2, 1.95, z), Vector3(1.0, 0.12, 0.85), COLOR_DARK)
+		_slab(Vector3(19.68, 1.42, z), Vector3(0.06, 0.5, 0.62), COLOR_SCREEN)
+		_slab(Vector3(20.2, 0.9, z - 0.3), Vector3(0.7, 0.12, 0.3), COLOR_ORANGE)
+
+	# A stool or two, and a chalk board sign by the steps.
+	_barrel(Vector3(16.2, 0.72, 6.4), 0.3, 0.5, COLOR_RED)
+	_slab(Vector3(15.4, 1.0, 9.2), Vector3(0.9, 1.0, 0.12), COLOR_DARK)
+	_slab(Vector3(15.4, 1.0, 9.26), Vector3(0.7, 0.7, 0.02), COLOR_SCREEN.darkened(0.2))
+
+
+func _bunkers() -> void:
+	# Inflatable-style paintball bunkers, in team colours. Kept off the centre lane
+	# (x ~2, z 8) and off the enemy's opening path.
+	var spots := [
+		[Vector3(7.0, 0.0, -5.0), 1.35, 1.55, COLOR_BLUE],
+		[Vector3(-4.0, 0.0, -6.0), 1.15, 1.4, COLOR_RED],
+		[Vector3(11.5, 0.0, 5.5), 1.25, 1.5, COLOR_ORANGE],
+		[Vector3(-15.5, 0.0, 6.0), 1.1, 1.35, COLOR_BLUE],
+		[Vector3(-9.0, 0.0, 2.0), 1.15, 1.4, COLOR_TEAL],
+		[Vector3(15.0, 0.0, 12.5), 1.0, 1.25, COLOR_YELLOW],
+		[Vector3(-20.0, 0.0, -3.0), 1.0, 1.3, COLOR_ORANGE],
+	]
+	for spot in spots:
+		_bunker(spot[0], spot[1], spot[2], spot[3])
+
+
+## Scattered paint splats. Cheap, and they sell the field as somewhere people play.
+func _drone_paint() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1234
+	var tints := [COLOR_RED, COLOR_BLUE, COLOR_YELLOW, COLOR_TEAL, COLOR_ORANGE]
+	for index in 30:
+		var at := Vector3(rng.randf_range(-20.5, 20.5), 0.055, rng.randf_range(-15.5, 15.5))
+		_drum(at, rng.randf_range(0.16, 0.5), 0.02, tints[index % tints.size()], 7)
 
 
 func _props() -> void:
-	# Loose bricks. The lot is a construction site, not a showroom.
-	var loose := [
-		[Vector3(10.4, 0.24, 11.4), Vector3(0.8, 0.48, 0.4), COLOR_BLUE],
-		[Vector3(11.3, 0.24, 11.9), Vector3(0.4, 0.48, 0.4), COLOR_YELLOW],
-		[Vector3(-6.4, 0.24, 6.2), Vector3(0.8, 0.48, 0.4), COLOR_RED],
-		[Vector3(-4.0, 0.24, -3.6), Vector3(1.2, 0.48, 0.4), COLOR_WHITE],
-		[Vector3(18.6, 0.24, -2.0), Vector3(0.4, 0.48, 0.8), COLOR_ORANGE],
-		[Vector3(-18.0, 0.24, 1.0), Vector3(0.8, 0.48, 0.8), COLOR_GREEN],
+	var rubble := [
+		[Vector3(10.4, 0.16, 11.4), Vector3(0.7, 0.32, 0.5), COLOR_ASPHALT_LIGHT, 11],
+		[Vector3(-6.4, 0.14, 6.2), Vector3(0.5, 0.28, 0.6), COLOR_ASPHALT_LIGHT, 23],
+		[Vector3(18.6, 0.16, -2.0), Vector3(0.6, 0.32, 0.7), COLOR_ASPHALT_LIGHT, 51],
 	]
-	for item in loose:
-		var spot: Vector3 = item[0]
-		var size: Vector3 = item[1]
-		_brick(spot, size, item[2])
+	for item in rubble:
+		_rock(item[0], item[1], item[2], item[3])
+
+	_barrel(Vector3(-6.4, 0.45, -10.6), 0.38, 0.9, COLOR_TEAL)
+	_barrel(Vector3(-5.4, 0.45, -10.6), 0.38, 0.9, COLOR_YELLOW)
+	_barrel(Vector3(19.0, 0.45, 9.4), 0.38, 0.9, COLOR_BLUE)
+
+	# A couple of paint crates waiting by the shop.
+	_crate(Vector3(-14.4, 0.36, -10.4), Vector2(1.4, 1.1), 0.72, COLOR_PLY)
+	_crate(Vector3(-14.4, 1.08, -10.4), Vector2(1.4, 1.1), 0.72, COLOR_ORANGE)
 
 
-func _container(center: Vector3, size: Vector3) -> void:
-	_collider(center, size)
-	var courses := 7
-	var course_h := size.y / float(courses)
-	for course in courses:
-		var y := center.y - size.y * 0.5 + course_h * (float(course) + 0.5)
-		var tint := COLOR_TEAL.lightened(0.04) if course % 2 == 1 else COLOR_TEAL
-		_brick(Vector3(center.x, y, center.z), Vector3(size.x - SEAM, course_h - SEAM, size.z - SEAM), tint)
-	# Corner posts and door trim.
-	for offset in [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(-1.0, 1.0), Vector2(1.0, 1.0)]:
-		_brick(
-			Vector3(center.x + offset.x * (size.x * 0.5 - 0.08), center.y, center.z + offset.y * (size.z * 0.5 - 0.08)),
-			Vector3(0.16, size.y - 0.06, 0.16),
-			COLOR_DARK,
-			0.02
-		)
-	# Door seam and handle on the south face.
-	_brick(Vector3(center.x, center.y, center.z + size.z * 0.5 + 0.01), Vector3(0.12, size.y - 0.2, 0.04), COLOR_DARK, 0.01)
-	_brick(Vector3(center.x - 0.6, center.y - 0.4, center.z + size.z * 0.5 + 0.03), Vector3(0.5, 0.1, 0.06), COLOR_YELLOW, 0.01)
-	_stud_grid(center, Vector2(size.x, size.z), center.y + size.y * 0.5, COLOR_TEAL, 1)
+## A tree line just outside the fence, plus a few inside the corners for cover and depth.
+func _treeline() -> void:
+	var outside := [
+		[Vector3(-26.0, -0.15, -6.0), 7.0, 3],
+		[Vector3(-24.0, -0.15, 10.0), 6.2, 5],
+		[Vector3(-14.0, -0.15, -23.0), 7.6, 7],
+		[Vector3(2.0, -0.15, -25.0), 6.8, 11],
+		[Vector3(16.0, -0.15, -22.0), 7.2, 13],
+		[Vector3(27.0, -0.15, -8.0), 6.4, 17],
+		[Vector3(26.0, -0.15, 9.0), 7.4, 19],
+		[Vector3(14.0, -0.15, 23.0), 6.6, 23],
+		[Vector3(-2.0, -0.15, 25.0), 7.0, 29],
+		[Vector3(-18.0, -0.15, 22.0), 6.2, 31],
+	]
+	for tree in outside:
+		_tree(tree[0], tree[1], tree[2])
+
+	# Two inside the fence, out of the sight lanes.
+	_tree(Vector3(-20.0, 0.0, 13.0), 5.4, 37)
+	_tree(Vector3(19.6, 0.0, -14.4), 5.0, 41)
 
 
 # --- builders --------------------------------------------------------------
 
-## Running-bond brick wall, merged geometry plus a single box collider.
-func _wall(center: Vector3, size: Vector3, base: Color, accent: Color) -> void:
-	_collider(center, size)
-	var horizontal := size.x >= size.z
-	var run := size.x if horizontal else size.z
-	var thickness := size.z if horizontal else size.x
-	var courses := maxi(1, int(round(size.y / COURSE)))
-	var course_h := size.y / float(courses)
-	var brick_len := 2.4
-	for course in courses:
-		var y := center.y - size.y * 0.5 + course_h * (float(course) + 0.5)
-		var color := base
-		if course == courses - 2:
-			color = accent
-		elif course % 3 == 1:
-			color = base.darkened(0.05)
-		var limit := brick_len if course % 2 == 0 else brick_len * 0.5
-		var travelled := 0.0
-		while travelled < run - 0.05:
-			var length := minf(limit, run - travelled)
-			var along := travelled + length * 0.5 - run * 0.5
-			var pos := Vector3(center.x + along, y, center.z) if horizontal else Vector3(center.x, y, center.z + along)
-			var brick := Vector3(length - SEAM, course_h - SEAM, thickness - SEAM) if horizontal else Vector3(thickness - SEAM, course_h - SEAM, length - SEAM)
-			_parts.append([pos, brick, color, BEVEL])
-			travelled += length
-			limit = brick_len
-	var top := center.y + size.y * 0.5
-	if horizontal:
-		_stud_grid(Vector3(center.x, 0.0, center.z), Vector2(run, 0.0), top, base, 1)
-	else:
-		_stud_grid(Vector3(center.x, 0.0, center.z), Vector2(0.0, run), top, base, 1)
+func _bunker(base: Vector3, radius: float, height: float, color: Color) -> void:
+	_collider_cylinder(base + Vector3(0.0, height * 0.5, 0.0), radius, height)
+	_drum(base + Vector3(0.0, height * 0.5, 0.0), radius, height, color, 10)
+	_drum(base + Vector3(0.0, height - 0.09, 0.0), radius * 1.06, 0.18, color.lightened(0.14), 10)
+	_drum(base + Vector3(0.0, 0.09, 0.0), radius * 1.04, 0.18, color.darkened(0.18), 10)
+
+
+func _tree(base: Vector3, height: float, seed: int) -> void:
+	_collider_cylinder(base + Vector3(0.0, height * 0.25, 0.0), 0.26, height * 0.5)
+	_drum(base + Vector3(0.0, height * 0.3, 0.0), 0.2, height * 0.6, COLOR_TRUNK, 6)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var crown := base + Vector3(0.0, height * 0.62, 0.0)
+	for index in 3:
+		var radius := (1.5 - float(index) * 0.32) * (height / 7.0)
+		var offset := Vector3(
+			rng.randf_range(-0.5, 0.5) * height * 0.12,
+			float(index) * height * 0.16,
+			rng.randf_range(-0.5, 0.5) * height * 0.12
+		)
+		var tint := COLOR_LEAF_A if index % 2 == 0 else COLOR_LEAF_B
+		_sphere(crown + offset, radius, tint, 7, 4)
 
 
 func _crate(center: Vector3, footprint: Vector2, height: float, color: Color) -> void:
 	_collider(center, Vector3(footprint.x, height, footprint.y))
-	var courses := maxi(1, int(round(height / 0.48)))
-	var course_h := height / float(courses)
-	for course in courses:
-		var y := center.y - height * 0.5 + course_h * (float(course) + 0.5)
-		var tint := color if course % 2 == 0 else color.darkened(0.04)
-		# Two bricks per course; alternate which axis is split so the seams stagger.
-		var split_x := course % 2 == 0
-		for piece in 2:
-			var along := (float(piece) - 0.5) * 0.5
-			var pos := Vector3(center.x + along * footprint.x, y, center.z) if split_x else Vector3(center.x, y, center.z + along * footprint.y)
-			var brick := Vector3(footprint.x * 0.5 - SEAM, course_h - SEAM, footprint.y - SEAM) if split_x else Vector3(footprint.x - SEAM, course_h - SEAM, footprint.y * 0.5 - SEAM)
-			_parts.append([pos, brick, tint, BEVEL])
-	_stud_grid(center, footprint, center.y + height * 0.5, color, 1)
+	_slab(center, Vector3(footprint.x - 0.06, height - 0.06, footprint.y - 0.06), color)
+	var hx := footprint.x * 0.5 - 0.05
+	var hz := footprint.y * 0.5 - 0.05
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_slab(center + Vector3(sx * hx, 0.0, sz * hz), Vector3(0.13, height, 0.13), color.darkened(0.22))
+	_slab(center + Vector3(0.0, height * 0.5 + 0.02, 0.0), Vector3(footprint.x, 0.09, footprint.y), color.lightened(0.12))
 
 
-func _round_stack(base: Vector3, radius: float, height: float, base_color: Color, accent: Color) -> void:
-	_collider_cylinder(base + Vector3(0.0, height * 0.5, 0.0), radius, height)
-	var courses := maxi(1, int(round(height / COURSE)))
-	var course_h := height / float(courses)
-	for course in courses:
-		var color := accent if course == courses - 1 else base_color
-		_drums.append([
-			base + Vector3(0.0, course_h * (float(course) + 0.5), 0.0),
-			radius,
-			course_h - SEAM,
-			color,
-		])
-	_studs.append([base + Vector3(0.0, height, 0.0), accent])
+func _rock(center: Vector3, size: Vector3, color: Color, seed: int) -> void:
+	_slab(center, size, color, 0.11, seed)
 
 
-func _brick(center: Vector3, size: Vector3, color: Color, radius := BEVEL) -> void:
-	_parts.append([center, size, color, radius])
+func _barrel(center: Vector3, radius: float, height: float, color: Color) -> void:
+	_collider_cylinder(center, radius, height)
+	_drum(center, radius, height, color)
+	_drum(center + Vector3(0.0, height * 0.5 - 0.06, 0.0), radius * 1.06, 0.1, color.darkened(0.2))
+	_drum(center - Vector3(0.0, height * 0.5 - 0.06, 0.0), radius * 1.06, 0.1, color.darkened(0.2))
 
 
-func _stud_grid(center: Vector3, footprint: Vector2, top: float, color: Color, step := 1) -> void:
-	var pitch := Brick.STUD_PITCH * float(step)
-	# A zero-sized axis means a single row, which is how wall caps get their studs.
-	var count_x := maxi(1, int(round(footprint.x / pitch))) if footprint.x > 0.01 else 1
-	var count_z := maxi(1, int(round(footprint.y / pitch))) if footprint.y > 0.01 else 1
-	var offset_x := 0.0 if count_x == 1 else (count_x - 1) * pitch * 0.5
-	var offset_z := 0.0 if count_z == 1 else (count_z - 1) * pitch * 0.5
-	for x in count_x:
-		for z in count_z:
-			_studs.append([
-				Vector3(center.x - offset_x + float(x) * pitch, top, center.z - offset_z + float(z) * pitch),
-				color,
-			])
+func _slab(center: Vector3, size: Vector3, color: Color, jitter := 0.0, seed := 0) -> void:
+	LowPoly.append_box(_surface, center, size, color, jitter, seed)
+
+
+func _drum(center: Vector3, radius: float, height: float, color: Color, sides := 6) -> void:
+	LowPoly.append_cylinder(_surface, center, radius, height, color, sides)
+
+
+func _sphere(center: Vector3, radius: float, color: Color, sides := 8, rings := 5) -> void:
+	LowPoly.append_sphere(_surface, center, radius, color, sides, rings)
 
 
 # --- collision -------------------------------------------------------------
@@ -255,61 +352,7 @@ func _collider_cylinder(center: Vector3, radius: float, height: float) -> void:
 
 func _flush() -> void:
 	var visual := MeshInstance3D.new()
-	visual.name = "Bricks"
-	visual.mesh = Brick.merged(_parts)
-	visual.material_override = Brick.vertex_plastic()
+	visual.name = "Field"
+	visual.mesh = _surface.commit()
+	visual.material_override = LowPoly.vertex_paint()
 	add_child(visual)
-
-	_commit_studs()
-	_commit_drums()
-
-
-func _commit_studs() -> void:
-	if _studs.is_empty():
-		return
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.mesh = Brick.stud_mesh()
-	multimesh.instance_count = _studs.size()
-	for index in _studs.size():
-		var entry: Array = _studs[index]
-		var position: Vector3 = entry[0] + Vector3(0.0, Brick.STUD_HEIGHT * 0.5 - 0.004, 0.0)
-		multimesh.set_instance_transform(index, Transform3D(Basis(), position))
-		multimesh.set_instance_color(index, entry[1])
-	var instance := MultiMeshInstance3D.new()
-	instance.name = "Studs"
-	instance.multimesh = multimesh
-	instance.material_override = Brick.vertex_plastic()
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(instance)
-
-
-func _commit_drums() -> void:
-	if _drums.is_empty():
-		return
-	var groups: Dictionary = {}
-	for entry in _drums:
-		var radius: float = entry[1]
-		var height: float = entry[2]
-		var key := "%.3f|%.3f" % [radius, height]
-		if not groups.has(key):
-			groups[key] = []
-		groups[key].append(entry)
-	for key in groups:
-		var entries: Array = groups[key]
-		var first: Array = entries[0]
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.use_colors = true
-		multimesh.mesh = Brick.drum_mesh(first[1] as float, first[2] as float)
-		multimesh.instance_count = entries.size()
-		for index in entries.size():
-			var entry: Array = entries[index]
-			multimesh.set_instance_transform(index, Transform3D(Basis(), entry[0] as Vector3))
-			multimesh.set_instance_color(index, entry[3] as Color)
-		var instance := MultiMeshInstance3D.new()
-		instance.name = "Drums"
-		instance.multimesh = multimesh
-		instance.material_override = Brick.vertex_plastic()
-		add_child(instance)

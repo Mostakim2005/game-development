@@ -97,51 +97,71 @@ def voice(
     return lowpass(out, 7000.0)
 
 
+def splat(
+    duration: float,
+    seed: int,
+    tone_start: float,
+    tone_end: float,
+    decay: float,
+    thump: float = 0.0,
+) -> list[float]:
+    """Paintball impact: bright crack over a wet filtered body and an optional low thud.
+
+    The high band is the noise minus its own low-pass, which is a cheap one-pole high-pass
+    and keeps the transient sharp without a filter of its own.
+    """
+    rng = random.Random(seed)
+    length = int(duration * RATE)
+    noise = [rng.uniform(-1.0, 1.0) for _ in range(length)]
+    low = lowpass(noise, 700.0)
+    bright = [value - dull for value, dull in zip(noise, low)]
+
+    out: list[float] = []
+    phase = 0.0
+    thump_phase = 0.0
+    for index in range(length):
+        t = index / RATE
+        freq = tone_end + (tone_start - tone_end) * math.exp(-t * 18.0)
+        phase += 2.0 * math.pi * freq / RATE
+        thump_phase += 2.0 * math.pi * 62.0 / RATE
+
+        crack = bright[index] * math.exp(-t * 55.0)
+        wet = low[index] * math.exp(-t * decay) * 1.7
+        body = math.sin(phase) * math.exp(-t * decay) * 0.45
+        thud = math.sin(thump_phase) * math.exp(-t * 16.0) * thump
+        out.append(crack * 1.15 + wet + body + thud)
+    return lowpass(out, 9500.0)
+
+
 def enemy_hit() -> list[float]:
-    """Short pained yelp: high pitch falling fast, 'ah' vowel."""
-    return voice(
-        duration=0.26,
-        f_start=310.0,
-        f_end=170.0,
-        formants=[(660.0, 6.0, 1.0), (1250.0, 8.0, 0.55), (2700.0, 10.0, 0.16)],
-        breath=0.05,
-        seed=21,
-        curve=2.2,
-    )
+    """Paintball hit: fast wet splat with a short falling tone under it."""
+    return splat(duration=0.25, seed=21, tone_start=380.0, tone_end=120.0, decay=24.0, thump=0.2)
 
 
 def enemy_down() -> list[float]:
-    """Death groan: deeper, slower, 'oh' vowel, breathier."""
-    return voice(
-        duration=0.8,
-        f_start=205.0,
-        f_end=62.0,
-        formants=[(520.0, 5.0, 1.0), (960.0, 7.0, 0.5), (2450.0, 9.0, 0.14)],
-        breath=0.13,
-        seed=31,
-        curve=1.1,
-    )
+    """Tag-out: a heavier splat that sinks low and hangs for a moment."""
+    return splat(duration=0.9, seed=31, tone_start=190.0, tone_end=52.0, decay=5.5, thump=0.55)
 
 
 def tag_shot() -> list[float]:
-    """Pistol-ish tag: noise crack, pitched body, low thump."""
+    """Paintball marker: a short air pop, not a firearm crack."""
     random.seed(7)
-    length = int(0.24 * RATE)
+    length = int(0.18 * RATE)
     out: list[float] = []
     phase_body = 0.0
     phase_thump = 0.0
     for index in range(length):
         t = index / RATE
-        crack = random.uniform(-1.0, 1.0) * math.exp(-t * 95.0)
+        pop = random.uniform(-1.0, 1.0) * math.exp(-t * 115.0)
 
-        phase_body += 2.0 * math.pi * (55.0 + 95.0 * math.exp(-t * 28.0)) / RATE
-        body = math.sin(phase_body) * math.exp(-t * 24.0)
+        phase_body += 2.0 * math.pi * (120.0 + 160.0 * math.exp(-t * 40.0)) / RATE
+        body = math.sin(phase_body) * math.exp(-t * 34.0)
 
-        phase_thump += 2.0 * math.pi * 58.0 / RATE
-        thump = math.sin(phase_thump) * math.exp(-t * 15.0)
+        phase_thump += 2.0 * math.pi * 72.0 / RATE
+        thump = math.sin(phase_thump) * math.exp(-t * 20.0)
 
-        out.append(crack * 0.8 + body * 0.65 + thump * 0.45)
-    return lowpass(out, 6500.0)
+        out.append(pop * 0.95 + body * 0.55 + thump * 0.5)
+    return lowpass(out, 7200.0)
 
 
 def hit_marker() -> list[float]:

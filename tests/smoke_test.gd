@@ -11,6 +11,7 @@ var _enemy_start := Vector3.ZERO
 var _enemy_health_before_shot := 0
 var _hurt_events := 0
 var _tag_events := 0
+var _health_before_pickup := 0
 var _failures: Array[String] = []
 
 
@@ -76,7 +77,21 @@ func _process(_delta: float) -> bool:
 		_main.enemy.take_damage(_main.enemy.max_health)
 		_check("enemy dies at zero health", not _main.enemy.alive)
 
-	if _frames == 244:
+	if _frames == 240:
+		var loots: Array = get_nodes_in_group("loot")
+		_check("death dropped two loot pickups", loots.size() == 2)
+		_main.player.take_damage(30)
+		_health_before_pickup = _main.player.health
+		if loots.size() >= 2:
+			_main.player.global_position = (loots[1] as Node3D).global_position + Vector3.UP * 0.2
+
+	if _frames == 254:
+		_check(
+			"loot heals on pickup (%d -> %d)" % [_health_before_pickup, _main.player.health],
+			_main.player.health > _health_before_pickup
+		)
+
+	if _frames == 260:
 		_report()
 	return false
 

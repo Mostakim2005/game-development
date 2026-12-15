@@ -14,15 +14,15 @@ need C# or GDExtension.
 
 ## D-002 — No imported art; the look is procedural
 
-The arena and every actor are generated from code: `scripts/brick.gd` (rounded boxes, studs, plastic
-materials) and `scripts/arena.gd` (level composition in `_ready`). Consequences: zero asset pipeline,
-zero import settings, tiny repo, and every visual change is a code review. Cost: the style is a
-deliberate brick/ABS look, not realism. Reversible — a level can be replaced by a `.glb` import
-without touching game logic.
+The arena and every actor are generated from code: `scripts/lowpoly.gd` (faceted boxes, cylinders,
+spheres, flat-shaded paint materials) and `scripts/arena.gd` (level composition in `_ready`).
+Consequences: zero asset pipeline, zero import settings, tiny repo, and every visual change is a code
+review. Cost: the style is a deliberate flat-shaded low-poly look, not realism. Reversible — a level
+can be replaced by a `.glb` import without touching game logic.
 
-`BoxMesh` was replaced by a hand-built chamfered box because a hard-edged cube has no highlight to
-catch; the bevel is what reads as moulded plastic. **Do not** swap it back to `BoxMesh` for
-convenience — it changes the entire look.
+`BoxMesh` was replaced by a hand-built faceted box because a smooth cube has no facet breaks to read
+at distance; the flat per-face normal is what makes a shape look cut rather than extruded. **Do not**
+swap it back to `BoxMesh` for convenience — it changes the entire look.
 
 ## D-003 — Utility steering instead of a navmesh
 
@@ -45,27 +45,33 @@ would put third-party recordings in git history and in anything built from it, s
 "publicly available" is not a redistribution licence, and a clipped excerpt is a derivative of the
 original recording.
 
-Instead `tools/gen_audio.py` synthesises six cues with the Python standard library. The two enemy
-vocalisations use formant synthesis (glottal pulse train through parallel two-pole resonators for
-F1/F2/F3) rather than plain tones, which is what makes them read as a voice instead of a beep.
+Instead `tools/gen_audio.py` synthesises six cues with the Python standard library. `tag_hit` and
+`enemy_down` are paint splats: a bright high-passed noise crack over a low-passed wet body, a falling
+tone and a low thud, so the hit reads as a paintball impact rather than a firearm or a voice.
 
 **Override path for user-supplied audio:** `scripts/sound.gd :: _load_cue` checks
 `res://audio/local/<name>.<ogg|wav|mp3>` first, then the synthesised file. `audio/local/` is
 gitignored, so a clip whose licence is unclear can be used locally without entering the repo. If a
 file is ever committed, record its source and licence in `THIRD_PARTY_NOTICES.md`.
 
-## D-006 — Brick art style, batched hard
+## D-006 — Low-poly style, one merged mesh
 
-Chosen over realism and over a faceted "low-poly" look: bricks survive low budgets, read instantly at
-distance, and every surface is a box, so the whole level can be generated without an art pipeline.
-The cost that decides the implementation is draw calls, so:
+Chosen over realism, over pixel art, and over the earlier brick look. Faceted flat-shaded primitives
+read instantly at distance, carry a saturated cartoon palette, and every surface is still a box or a
+drum, so the whole level generates without an art pipeline. The cost that decides implementation is
+draw calls, so:
 
-- static bricks merge into **one** vertex-coloured `ArrayMesh`;
-- every stud in the level is **one** `MultiMesh`;
-- pillar courses are batched per (radius, height) into `MultiMesh`es.
+- the field merges into **one** vertex-coloured `ArrayMesh` (fences, shop, deck, bunkers, trees,
+  paint splats and all);
+- primitive meshes and materials are cached by size/colour in `lowpoly.gd` static dictionaries;
+- actors stay unbatched because hit flashes need per-instance materials.
 
-Actors stay unbatched because hit flashes need per-instance materials. Budget: ~3-5 draw calls for
-the world, a dozen for the minifig, a dozen for the view-model.
+Budget: ~2 draw calls for the world, a dozen for the operative, a dozen for the view-model. The sky is
+one generated `NoiseTexture2D`, not a shipped image.
+
+The layout follows the reference: an asphalt paintball field, plywood perimeter fence, a shop with a
+counter and shelves, a raised arcade deck, inflatable bunkers and a tree line outside the fence. Loot
+on death (a weapon and a medkit) is original to this project, not from the reference.
 
 ## D-007 — Click to play, never capture at boot
 
@@ -118,26 +124,37 @@ Starting `AudioStreamPlayer` playback under the headless/dummy driver leaves `Au
 `DisplayServer.get_name() == "headless"`. If audio ever stops working in a windowed build, check that
 flag first — it is the only reason `play()` returns early.
 
-## T-007 — Godot front faces are clockwise
+## T-007 — Godot front faces are clockwise, and box corners must follow the face
 
-`SurfaceTool` emits clockwise triangles as front-facing. The brick quads were first written
-counter-clockwise, so every face was culled and the render showed the hollow inside of the boxes
-(dark, washed-out geometry that looked like a lighting bug). `brick.gd :: _append_face` now emits
-`a-c-b / a-d-c`. If brick geometry ever looks inside-out again, check winding before touching
-materials or lights.
+`SurfaceTool` emits clockwise triangles as front-facing. Faces were first written counter-clockwise,
+so every face was culled and the render showed the hollow inside of the boxes. `lowpoly.gd :: _tri`
+and `:: _quad` now flip winding by testing the normal against the shape centre, which removes that
+class of bug for generated primitives.
+
+The face **corner order** is a separate trap. `lowpoly.gd :: append_box` lists each quad's four
+corners; listing them out of sequence (e.g. `[0,3,2,1]` on `-Z`) still produces four corners, so
+nothing errors — it produces two triangles that cross the face diagonally and fold through the box.
+In the render that reads as **black triangular shards** across flat surfaces, easy to misdiagnose as
+shadow acne. If flat surfaces ever go black again, dump the mesh and check that each face's corners
+form a rectangle in order before touching lights or materials.
 
 ## T-008 — Sky sun disc renders as a dark blob
 
-With `ProceduralSkyMaterial.sun_angle_max = 6` and the sun light at energy 2.35, the sky drew a soft
-**dark** disc roughly 6° across (up-left of the first-person view). It survived disabling glow and
-SSAO, and was traced by setting `sun_angle_max = 0` (blob gone). The disc buys nothing here — the
-sun is not in frame — so `main.gd :: _build_environment` sets it to 0. If a visible sun is ever
-wanted, add it as a mesh or fix the disc under ACES rather than re-enabling this value.
+With `ProceduralSkyMaterial.sun_angle_max = 6` the sky drew a soft **dark** disc roughly 6° across,
+visible up-left of the first-person view. It survived disabling glow and SSAO, and was traced by
+setting `sun_angle_max = 0` (blob gone). The disc buys nothing here, so `main.gd :: _build_environment`
+keeps it at 0. If a visible sun is ever wanted, add it as a mesh or fix the disc under ACES rather
+than re-enabling this value.
+
+Cloud cover has a related trap: `ProceduralSkyMaterial.sky_cover` multiplies in a texture mask, and a
+plain `NoiseTexture2D` is opaque everywhere, so the first attempt covered the whole sky in white haze.
+The fix is a `Gradient` colour ramp on the noise with alpha 0 below ~0.56, which turns the noise into
+puffs.
 
 ## T-009 — Procedural meshes have no collision
 
 Moving from `BoxMesh` to generated meshes silently removed collision: the player spawned and fell
 through the world ("player is standing on the floor" failed in the smoke test). `arena.gd` therefore
 adds a `StaticBody3D` + `BoxShape3D`/`CylinderShape3D` per *logical* object (`:: _collider`,
-`:: _collider_cylinder`), not per brick. Keep the two lists in sync: a visual brick with no collider
-is decoration, a collider with no brick is an invisible wall.
+`:: _collider_cylinder`), not per surface. Keep the two lists in sync: a visual box with no collider
+is decoration, a collider with no surface is an invisible wall.
