@@ -9,6 +9,13 @@ signal fired(origin: Vector3, direction: Vector3)
 signal tagged
 signal hurt
 signal stepped
+signal captured
+signal released
+
+const Brick := preload("res://scripts/brick.gd")
+
+const VIEW_POSITION := Vector3(0.205, -0.2, -0.42)
+const VIEW_ROTATION := Vector3(-0.02, -0.14, 0.02)
 
 @export var walk_speed := 6.2
 @export var sprint_speed := 9.4
@@ -31,6 +38,11 @@ var alive := true
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 24.0)
 var _fire_cooldown := 0.0
 var _tracer_material: StandardMaterial3D
+var _chip_material: StandardMaterial3D
+var _viewmodel: Node3D
+var _muzzle: MeshInstance3D
+var _recoil := 0.0
+var _flash := 0.0
 var _skip_motion := true
 var _step_accum := 0.0
 
@@ -39,13 +51,35 @@ func _ready() -> void:
 	health = max_health
 	add_to_group("player")
 	health_changed.emit(health, max_health)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# No capture at boot: the window grabbing the cursor unasked is hostile, and
+	# headless/probe runs would trap the desktop pointer. The first click captures.
 
 	_tracer_material = StandardMaterial3D.new()
 	_tracer_material.albedo_color = Color(1.0, 0.86, 0.45)
 	_tracer_material.emission_enabled = true
 	_tracer_material.emission = Color(1.0, 0.72, 0.3)
 	_tracer_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	_chip_material = StandardMaterial3D.new()
+	_chip_material.albedo_color = Color("f2b23a")
+	_chip_material.emission_enabled = true
+	_chip_material.emission = Color("ff9c26")
+	_chip_material.emission_energy_multiplier = 2.0
+	_chip_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	_build_viewmodel()
+
+
+func _process(delta: float) -> void:
+	if _viewmodel == null:
+		return
+	_recoil = maxf(0.0, _recoil - delta * 7.0)
+	_flash = maxf(0.0, _flash - delta * 20.0)
+	var kick := _recoil * _recoil
+	_viewmodel.position = VIEW_POSITION + Vector3(0.0, 0.014, 0.07) * kick
+	_viewmodel.rotation = VIEW_ROTATION + Vector3(0.24, 0.03, 0.0) * kick
+	_muzzle.visible = _flash > 0.0
+	_muzzle.scale = Vector3.ONE * (0.5 + _flash * 0.9)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -60,8 +94,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and alive:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			captured.emit()
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		released.emit()
 
 
 func _physics_process(delta: float) -> void:
@@ -110,6 +146,8 @@ func _shoot() -> void:
 	if _fire_cooldown > 0.0:
 		return
 	_fire_cooldown = fire_interval
+	_recoil = 1.0
+	_flash = 1.0
 
 	var origin := camera.global_position
 	var basis := camera.global_transform.basis
@@ -124,15 +162,114 @@ func _shoot() -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 
 	var impact := origin + direction * shot_range
+	var normal := -direction
 	if not hit.is_empty():
 		impact = hit.position
+		normal = hit.normal
 		var collider: Object = hit.collider
 		if collider != null and collider.has_method("take_damage"):
 			collider.take_damage(shot_damage, impact)
 			tagged.emit()
 
 	fired.emit(origin, direction)
+	_spawn_impact(impact, normal)
 	_spawn_tracer(origin, impact)
+
+
+## Brick chips at the impact point. Unshaded and short-lived: it reads as a hit spark.
+func _spawn_impact(at: Vector3, normal: Vector3) -> void:
+	var particles := CPUParticles3D.new()
+	particles.one_shot = true
+	particles.emitting = true
+	particles.amount = 9
+	particles.lifetime = 0.45
+	particles.explosiveness = 1.0
+	particles.direction = normal
+	particles.spread = 55.0
+	particles.initial_velocity_min = 2.2
+	particles.initial_velocity_max = 5.2
+	particles.gravity = Vector3(0.0, -20.0, 0.0)
+	particles.damping_min = 1.0
+	particles.damping_max = 2.4
+	particles.scale_amount_min = 0.45
+	particles.scale_amount_max = 0.95
+
+	var chip := BoxMesh.new()
+	chip.size = Vector3(0.06, 0.06, 0.06)
+	chip.material = _chip_material
+	particles.mesh = chip
+
+	get_parent().add_child(particles)
+	particles.global_position = at + normal * 0.05
+	get_tree().create_timer(0.9).timeout.connect(particles.queue_free)
+
+
+## Chunky brick blaster in view. Built in code so the scene files stay text-only.
+func _build_viewmodel() -> void:
+	_viewmodel = Node3D.new()
+	_viewmodel.name = "Viewmodel"
+	_viewmodel.position = VIEW_POSITION
+	_viewmodel.rotation = VIEW_ROTATION
+	camera.add_child(_viewmodel)
+
+	var dark := Brick.plastic(Color("343a41"))
+	var orange := Brick.plastic(Color("f2912b"))
+	var light := Brick.plastic(Color("d9ddd9"))
+
+	# Slim, long silhouette: a brick-built carbine rather than a handheld cube.
+	# Receiver, then a stepped barrel shroud, then the muzzle brake.
+	_part(Vector3(0.068, 0.082, 0.3), dark, Vector3(0.0, 0.0, -0.02))
+	_part(Vector3(0.048, 0.05, 0.24), light, Vector3(0.0, 0.006, -0.28))
+	_part(Vector3(0.06, 0.06, 0.05), orange, Vector3(0.0, 0.006, -0.41))
+	# Orange top rail with two studs: the one detail that says "brick" in first person.
+	_part(Vector3(0.042, 0.016, 0.19), orange, Vector3(0.0, 0.049, -0.07))
+	for z in [-0.11, -0.03]:
+		var stud := MeshInstance3D.new()
+		stud.mesh = Brick.drum_mesh(0.012, 0.018)
+		stud.material_override = orange
+		stud.position = Vector3(0.0, 0.057 + 0.009, z)
+		stud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_viewmodel.add_child(stud)
+	# Magazine, grip and stock.
+	_part(Vector3(0.04, 0.115, 0.055), orange, Vector3(0.0, -0.082, -0.085), Vector3(-0.16, 0.0, 0.0))
+	_part(Vector3(0.04, 0.125, 0.058), Brick.plastic(Color("575e66")), Vector3(0.0, -0.095, 0.085), Vector3(0.3, 0.0, 0.0), 0.012)
+	_part(Vector3(0.042, 0.058, 0.1), dark, Vector3(0.0, -0.011, 0.18))
+
+	_muzzle = MeshInstance3D.new()
+	_muzzle.mesh = Brick.drum_mesh(0.036, 0.07)
+	_muzzle.material_override = _emissive()
+	_muzzle.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	_muzzle.position = Vector3(0.0, 0.006, -0.45)
+	_muzzle.visible = false
+	_muzzle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_viewmodel.add_child(_muzzle)
+
+
+func _part(
+	size: Vector3,
+	material: StandardMaterial3D,
+	at: Vector3,
+	rotation := Vector3.ZERO,
+	radius := Brick.BEVEL
+) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = Brick.box(size, radius)
+	instance.material_override = material
+	instance.position = at
+	instance.rotation = rotation
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_viewmodel.add_child(instance)
+	return instance
+
+
+func _emissive() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("ffb347")
+	material.emission_enabled = true
+	material.emission = Color("ff8a14")
+	material.emission_energy_multiplier = 3.0
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return material
 
 
 func _spawn_tracer(from: Vector3, to: Vector3) -> void:

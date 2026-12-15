@@ -28,9 +28,9 @@ func _build_crosshair() -> void:
 
 
 func _build_timer() -> void:
-	_timer = _label("0.00", 30, Color(0.98, 0.98, 0.96))
+	_timer = _label("0.00", 26, Color(0.99, 0.99, 0.97))
 	_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_anchor(_timer, Vector2(0.5, 0.0), Vector2(-120, 24), Vector2(120, 64))
+	_anchor(_timer, Vector2(0.5, 0.0), Vector2(-100, 18), Vector2(100, 52))
 	add_child(_timer)
 
 
@@ -38,21 +38,21 @@ func _build_enemy_bar() -> void:
 	_enemy_bar = ProgressBar.new()
 	_enemy_bar.max_value = 100
 	_enemy_bar.value = 100
-	_style_bar(_enemy_bar, Color(0.85, 0.32, 0.24))
-	_anchor(_enemy_bar, Vector2(0.5, 0.0), Vector2(-130, 70), Vector2(130, 80))
+	_style_bar(_enemy_bar, Color(0.86, 0.3, 0.22))
+	_anchor(_enemy_bar, Vector2(0.5, 0.0), Vector2(-86, 54), Vector2(86, 62))
 	add_child(_enemy_bar)
 
 
 func _build_health() -> void:
-	_health_label = _label("HEALTH  100", 15, Color(0.9, 0.92, 0.9))
-	_anchor(_health_label, Vector2(0.0, 1.0), Vector2(32, -92), Vector2(240, -68))
+	_health_label = _label("HEALTH  100", 14, Color(0.93, 0.95, 0.93))
+	_anchor(_health_label, Vector2(0.0, 1.0), Vector2(32, -90), Vector2(240, -68))
 	add_child(_health_label)
 
 	_health_bar = ProgressBar.new()
 	_health_bar.max_value = 100
 	_health_bar.value = 100
-	_style_bar(_health_bar, Color(0.38, 0.72, 0.46))
-	_anchor(_health_bar, Vector2(0.0, 1.0), Vector2(32, -64), Vector2(272, -48))
+	_style_bar(_health_bar, Color(0.42, 0.78, 0.46))
+	_anchor(_health_bar, Vector2(0.0, 1.0), Vector2(32, -64), Vector2(232, -48))
 	add_child(_health_bar)
 
 
@@ -60,10 +60,11 @@ func _build_message() -> void:
 	_message = _label("", 44, Color(0.99, 0.88, 0.62))
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_anchor(_message, Vector2(0.5, 0.5), Vector2(-420, -60), Vector2(420, 40))
+	# Above the crosshair, so a result banner never covers what just died.
+	_anchor(_message, Vector2(0.5, 0.34), Vector2(-420, -22), Vector2(420, 44))
 	add_child(_message)
 
-	_hint = _label("WASD move  ·  Space jump  ·  Shift sprint  ·  LMB tag  ·  Esc release mouse", 14, Color(0.72, 0.76, 0.72))
+	_hint = _label("Click to grab the mouse  ·  WASD move  ·  Space jump  ·  Shift sprint  ·  LMB tag", 14, Color(0.86, 0.89, 0.85))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_anchor(_hint, Vector2(0.5, 1.0), Vector2(-400, -34), Vector2(400, -12))
 	add_child(_hint)

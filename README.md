@@ -10,7 +10,9 @@ for why this repo is Godot instead of Unity, Unreal, Bevy or a browser engine.
 ## Status
 
 Playable slice. Movement, sprint, jump, hitscan tagging, tracer, AI runner with perception delay and
-cover-aware steering, round timer, restart. Programmer art by design.
+cover-aware steering, round timer, restart. The art is a **procedural brick style** — every wall,
+crate, stud and the minifig enemy is generated from rounded boxes at load time, with no imported
+meshes or textures (see `docs/ARCHITECTURE.md`).
 
 ## Run
 
@@ -26,6 +28,7 @@ ecosystem registry. No other dependency, no .NET SDK.
 
 | Input | Action |
 | --- | --- |
+| Click | Grab the mouse (starts play) |
 | WASD | Move |
 | Shift | Sprint |
 | Space | Jump |
@@ -33,7 +36,8 @@ ecosystem registry. No other dependency, no .NET SDK.
 | Esc | Release mouse |
 | R | Restart |
 
-The clock starts on your first movement, not on load.
+The cursor is never captured at boot: the first click grabs it, so alt-tabbing and probe runs cannot
+trap the desktop pointer. The clock starts on your first movement, not on load.
 
 ### Audio
 
@@ -67,7 +71,7 @@ godot --headless --path . --import
 # gameplay assertions, no GPU, ~2 s, exit code 0/1
 godot --headless --path . --script res://tests/smoke_test.gd
 
-# render one real frame to .ci-logs/render_probe.png, needs a GPU
+# render three real frames (player view, wide, minifig close-up), needs a GPU
 godot --path . --script res://tests/render_probe.gd
 ```
 
@@ -75,17 +79,24 @@ The smoke test boots the real main scene and asserts: both actors spawn, the pla
 floor, the enemy pathfinds toward the player and stays grounded, damage applies both ways, a hitscan
 shot connects, and the enemy dies at zero health.
 
+The render probe writes `.ci-logs/render_probe.png` (first-person), `render_probe_wide.png` (whole
+lot) and `render_probe_close.png` (the runner, framed for judging the figure). It also releases the
+mouse so it cannot grab your cursor.
+
 ## Layout
 
 ```
 project.godot          hand-maintained, reviewable text; input map lives in code
 scenes/                main.tscn, player.tscn, enemy.tscn (hand-written, no editor round-trip)
-scripts/               input_setup, arena, player, enemy, hud, sound, main
+scripts/               input_setup, brick, arena, player, enemy, hud, sound, main
 audio/                 original synthesised wav cues
-tools/                 gen_audio.py (regenerates audio/)
-tests/                 smoke_test.gd, render_probe.gd
+tools/                 gen_audio.py (regenerates audio/), import_local_audio.py (clip prep)
+tests/                 smoke_test.gd, render_probe.gd, audio_sources.gd
 docs/                  reference teardown, engine decision, architecture, decisions and traps
 ```
+
+`scripts/brick.gd` is the whole art kit: rounded-box mesh generator, stud and drum meshes, and the
+plastic materials. `scripts/arena.gd` composes the level out of it.
 
 ## Docs
 
@@ -101,5 +112,6 @@ docs/                  reference teardown, engine decision, architecture, decisi
 1. Everything stays text: no binary scenes, no editor-only assets, no generated blobs.
 2. `godot --headless --path . --script res://tests/smoke_test.gd` must pass before any commit that
    touches gameplay.
-3. Frame-time discipline over fidelity. No real-time shadows/AO additions without a measured win.
+3. Frame-time discipline over fidelity. Post-processing is budgeted, not stacked: SSAO and glow are
+   tuned tight (see `docs/ARCHITECTURE.md :: Rendering`). Measure before adding more.
 4. Verification claims need command output, not intentions.

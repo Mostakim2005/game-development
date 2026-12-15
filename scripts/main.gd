@@ -11,8 +11,8 @@ const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const SOUND_SCRIPT := preload("res://scripts/sound.gd")
 
 const PLAYER_SPAWN := Vector3(2.0, 0.1, 14.0)
-const ENEMY_SPAWN := Vector3(-12.0, 0.1, -8.0)
-const HINT_IDLE := "WASD move  ·  Space jump  ·  Shift sprint  ·  LMB tag  ·  Esc release mouse"
+const ENEMY_SPAWN := Vector3(-13.0, 0.1, -4.5)
+const HINT_IDLE := "Click to grab the mouse  ·  WASD move  ·  Space jump  ·  Shift sprint  ·  LMB tag"
 
 var player
 var enemy
@@ -49,6 +49,8 @@ func _ready() -> void:
 	player.tagged.connect(_on_player_tagged)
 	player.hurt.connect(func() -> void: sfx.play("hurt", -4.0))
 	player.stepped.connect(func() -> void: sfx.play("step", -16.0, randf_range(0.9, 1.1)))
+	player.captured.connect(_on_player_captured)
+	player.released.connect(_on_player_released)
 
 	enemy.health_changed.connect(hud.set_enemy_health)
 	enemy.died.connect(_on_enemy_died)
@@ -57,6 +59,17 @@ func _ready() -> void:
 	hud.set_player_health(player.health, player.max_health)
 	hud.set_enemy_health(enemy.health, enemy.max_health)
 	hud.set_hint(HINT_IDLE)
+	hud.show_message("CLICK TO PLAY")
+
+
+func _on_player_captured() -> void:
+	if _running:
+		hud.show_message("")
+
+
+func _on_player_released() -> void:
+	if _running and player.alive:
+		hud.show_message("PAUSED — CLICK TO RESUME")
 
 
 func _process(delta: float) -> void:
@@ -114,11 +127,12 @@ func _on_player_died() -> void:
 
 func _build_environment() -> void:
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("3d6685")
-	sky_material.sky_horizon_color = Color("c6ccce")
-	sky_material.ground_horizon_color = Color("b3ada0")
-	sky_material.ground_bottom_color = Color("43443f")
-	sky_material.sun_angle_max = 18.0
+	sky_material.sky_top_color = Color("3f9fd9")
+	sky_material.sky_horizon_color = Color("cfe8f4")
+	sky_material.ground_horizon_color = Color("d8e2e6")
+	sky_material.ground_bottom_color = Color("8d979c")
+	sky_material.sun_angle_max = 0.0
+	sky_material.sun_curve = 0.15
 
 	var sky := Sky.new()
 	sky.sky_material = sky_material
@@ -126,22 +140,49 @@ func _build_environment() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.65
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("c4d8ec")
+	environment.ambient_light_energy = 0.36
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	environment.tonemap_exposure = 0.92
+	environment.tonemap_white = 6.0
+	environment.adjustment_enabled = true
+	environment.adjustment_contrast = 1.08
+	environment.adjustment_saturation = 1.12
 	environment.fog_enabled = true
-	environment.fog_light_color = Color("a8b3ba")
-	environment.fog_density = 0.004
-	environment.fog_sky_affect = 0.3
+	environment.fog_light_color = Color("bcd9ec")
+	environment.fog_density = 0.0014
+	environment.fog_sky_affect = 0.18
+	environment.ssao_enabled = true
+	environment.ssao_radius = 0.85
+	environment.ssao_intensity = 2.4
+	environment.ssao_power = 1.6
+	environment.ssao_detail = 0.5
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.22
+	environment.glow_bloom = 0.03
+	environment.glow_hdr_threshold = 1.25
+	environment.set("glow_levels/2", 0.6)
+	environment.set("glow_levels/3", 0.4)
 
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	add_child(world_environment)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-46.0, 34.0, 0.0)
-	sun.light_color = Color("ffe6c2")
-	sun.light_energy = 1.55
+	sun.rotation_degrees = Vector3(-44.0, 40.0, 0.0)
+	sun.light_color = Color("fff0d4")
+	sun.light_energy = 2.35
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 80.0
+	sun.shadow_blur = 1.4
+	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
+
+	# Cool fill from the shadow side. No shadows: it is only there to lift the dark faces.
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-20.0, -140.0, 0.0)
+	fill.light_color = Color("9dc4ff")
+	fill.light_energy = 0.2
+	fill.shadow_enabled = false
+	add_child(fill)
