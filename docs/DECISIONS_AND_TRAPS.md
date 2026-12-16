@@ -41,3 +41,8 @@ Even if a third-party game or reference asset is temporarily useful, never force
 
 ### T-003 — Do Not Mix Two Runtime Engines in One Game
 Assets (`.glb`, `.png`, `.wav`, Tiled/LDtk) and data (`data/*.json`) mix freely across engines, but embedding two runtime engines inside one game doubles RAM and breaks physics/input. Keep each game to one runtime engine (HTML/CSS UI + Three.js/Phaser/Babylon.js share a single browser runtime and are the valid hybrid).
+
+
+### Blind Code-First 3D Asset Wiring (`Rejected / Waived`)
+Headless Godot smoke tests (`tests/smoke_test.gd`) pass even when third-party `.glb` weapon pivots/scales or un-retargeted Mixamo `.fbx` animations look broken in the 3D viewport.
+* **Strict Rule:** **NEVER** assume headless test parity equals visual/gameplay quality for 3D rigged characters or weapons; always inspect live visuals (`render_probe.gd` or the Godot editor) before scaling scripted 3D asset integrations.
